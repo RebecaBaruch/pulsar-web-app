@@ -34,6 +34,10 @@ function normalizeListItem(raw: unknown): BackendListItem | null {
     price: typeof r.price === "number" ? r.price : undefined,
     sessionsCompleted:
       typeof r.sessionsCompleted === "number" ? r.sessionsCompleted : undefined,
+    registrationNumber:
+      typeof r.registrationNumber === "string"
+        ? r.registrationNumber
+        : undefined,
     specialistType: r.specialistType as BackendListItem["specialistType"],
     presentation,
   };

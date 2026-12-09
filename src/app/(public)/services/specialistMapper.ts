@@ -12,6 +12,7 @@ type BackendListItem = {
   state?: string;
   price?: number;
   sessionsCompleted?: number;
+  registrationNumber?: string;
   specialistType?: BackendSpecialistTypeEnum;
   presentation?: BackendSpecialistDetails["presentation"];
 };
@@ -50,15 +51,11 @@ function approachesFromPresentation(
 
 export function mapBackendListItem(item: BackendListItem): SpecialistType {
   const presentation = item.presentation;
-  const roleLabel = specialistTypeLabel(item.specialistType);
   return {
     id: item.id,
     name: item.name,
-    role:
-      roleLabel !== "Especialista"
-        ? roleLabel
-        : (presentation?.about ?? "Especialista"),
-    crm: "",
+    role: specialistTypeLabel(item.specialistType),
+    crm: item.registrationNumber ?? "",
     location: [item.city, item.state].filter(Boolean).join(", "),
     rating: 5,
     specialties: (presentation?.specializations ?? []).map((label) => ({

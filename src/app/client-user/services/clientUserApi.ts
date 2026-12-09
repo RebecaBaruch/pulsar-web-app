@@ -9,6 +9,7 @@ import type { LocalUser } from "../profile/profile-types";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
 import type { PaymentMethod } from "../checkout/components/PaymentOptions";
+import type { ClientNotificationItem } from "./notificationMappers";
 
 type MeResponse = {
   user: LocalUser;
@@ -17,6 +18,11 @@ type MeResponse = {
 type SessionsListResponse = {
   nextSessions: NextSessionCardProps[];
   historySessions: HistorySessionCardProps[];
+};
+
+type ClientNotificationsResponse = {
+  notifications: ClientNotificationItem[];
+  unreadCount: number;
 };
 
 export class ClientUserApiError extends Error {
@@ -58,8 +64,34 @@ export async function patchClientProfile(form: LocalUser): Promise<LocalUser> {
   return data.user;
 }
 
+export async function fetchClientNotifications(): Promise<ClientNotificationsResponse> {
+  const res = await fetch("/api/clients/me/notifications", { cache: "no-store" });
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
+  return res.json();
+}
+
+export async function markClientNotificationRead(
+  notificationId: string,
+): Promise<void> {
+  const res = await fetch(`/api/notifications/${notificationId}/read`, {
+    method: "PATCH",
+  });
+  if (!res.ok && res.status !== 204) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
+}
+
+export async function markAllClientNotificationsRead(): Promise<void> {
+  const res = await fetch("/api/notifications/read-all", { method: "PATCH" });
+  if (!res.ok && res.status !== 204) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
+}
+
 export async function fetchClientSessions(): Promise<SessionsListResponse> {
-  const res = await fetch("/api/sessions", { cache: "no-store" });
+  const res = await fetch("/api/clients/me/sessions", { cache: "no-store" });
   if (!res.ok) {
     throw new ClientUserApiError(await parseError(res), res.status);
   }

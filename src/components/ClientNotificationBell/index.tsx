@@ -16,27 +16,17 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { buildEvaluationPath } from "@/app/client-user/evaluation/utils/query";
 import {
+  fetchClientNotifications,
+  markAllClientNotificationsRead,
+  markClientNotificationRead,
+} from "@/app/client-user/services/clientUserApi";
+import type { ClientNotificationItem } from "@/app/client-user/services/notificationMappers";
+import {
   SESSION_REVIEW_SUBMITTED_EVENT,
   SessionReviewSubmittedDetail,
 } from "./events";
 
-type ClientNotificationType =
-  | "session_invite"
-  | "session_review"
-  | "session_cancelled";
-
-type ClientNotification = {
-  id: string;
-  type: ClientNotificationType;
-  professionalName: string;
-  professionalRole?: string;
-  credentialCode?: string;
-  profilePic?: string;
-  sessionDate?: string;
-  sessionTime?: string;
-  createdAt: string;
-  read: boolean;
-};
+type ClientNotification = ClientNotificationItem;
 
 type ClientNotificationBellProps = {
   /** Incrementa para fechar o painel quando outro menu da barra abre. */
@@ -54,56 +44,22 @@ const PANEL_Z_INDEX = 50;
 const PANEL_MARGIN = 8;
 
 const TYPE_META: Record<
-  ClientNotificationType,
-  { title: string; icon: IconDefinition; iconClass: string }
+  ClientNotification["type"],
+  { icon: IconDefinition; iconClass: string }
 > = {
-  session_invite: {
-    title: "Convite para a próxima sessão",
+  session_rescheduled: {
     icon: faCalendarPlus,
     iconClass: "bg-blue-100 text-blue",
   },
   session_review: {
-    title: "Como foi sua sessão?",
     icon: faStar,
     iconClass: "bg-yellow-100 text-yellow-700",
   },
   session_cancelled: {
-    title: "Sessão cancelada",
     icon: faCalendarXmark,
     iconClass: "bg-red-100 text-red",
   },
 };
-
-const INITIAL_NOTIFICATIONS: ClientNotification[] = [
-  {
-    id: "invite-1",
-    type: "session_invite",
-    professionalName: "Dra. Mariana Alves",
-    sessionDate: "2026-11-03",
-    sessionTime: "14:00",
-    createdAt: new Date().toISOString(),
-    read: false,
-  },
-  {
-    id: "review-1",
-    type: "session_review",
-    professionalName: "Dr. Rafael Costa",
-    professionalRole: "Psicólogo",
-    credentialCode: "CRP 06/654321",
-    profilePic: "https://randomuser.me/api/portraits/men/32.jpg",
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    read: false,
-  },
-  {
-    id: "cancelled-1",
-    type: "session_cancelled",
-    professionalName: "Dra. Juliana Mendes",
-    sessionDate: "2026-10-22",
-    sessionTime: "16:45",
-    createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
-    read: false,
-  },
-];
 
 function formatSessionDate(isoDate: string) {
   const [year, month, day] = isoDate.split("-");
@@ -178,14 +134,12 @@ function SessionWhen({
 
 function NotificationCard({
   notification,
-  onAccept,
-  onDecline,
+  onDismiss,
   onDelete,
   onEvaluate,
 }: {
   notification: ClientNotification;
-  onAccept: (id: string) => void;
-  onDecline: (id: string) => void;
+  onDismiss: (id: string) => void;
   onDelete: (id: string) => void;
   onEvaluate: (notification: ClientNotification) => void;
 }) {
@@ -208,7 +162,7 @@ function NotificationCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h4 className="text-sm font-semibold text-gray-darkest">
-              {meta.title}
+              {notification.title}
             </h4>
             {!notification.read && (
               <span
@@ -218,13 +172,10 @@ function NotificationCard({
             )}
           </div>
 
-          {notification.type === "session_invite" && (
+          {notification.type === "session_rescheduled" && (
             <>
               <p className="mt-1 text-sm leading-relaxed text-gray">
-                <span className="font-semibold text-gray-darkest">
-                  {notification.professionalName}
-                </span>{" "}
-                enviou um convite para a próxima sessão.
+                {notification.message}
               </p>
               {notification.sessionDate && notification.sessionTime && (
                 <SessionWhen
@@ -236,16 +187,11 @@ function NotificationCard({
               <p className="mt-2 text-xs text-gray">
                 {formatTimeAgo(notification.createdAt)}
               </p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex justify-end">
                 <NotificationAction
-                  label="Cancelar"
+                  label="Ok"
                   variant="neutral"
-                  onClick={() => onDecline(notification.id)}
-                />
-                <NotificationAction
-                  label="Aceitar convite"
-                  variant="primary"
-                  onClick={() => onAccept(notification.id)}
+                  onClick={() => onDismiss(notification.id)}
                 />
               </div>
             </>
@@ -254,11 +200,7 @@ function NotificationCard({
           {notification.type === "session_review" && (
             <>
               <p className="mt-1 text-sm leading-relaxed text-gray">
-                Avalie sua sessão com{" "}
-                <span className="font-semibold text-gray-darkest">
-                  {notification.professionalName}
-                </span>
-                . O que achou do trabalho dele?
+                {notification.message}
               </p>
               <p className="mt-2 text-xs text-gray">
                 {formatTimeAgo(notification.createdAt)}
@@ -281,10 +223,7 @@ function NotificationCard({
           {notification.type === "session_cancelled" && (
             <>
               <p className="mt-1 text-sm leading-relaxed text-gray">
-                <span className="font-semibold text-gray-darkest">
-                  {notification.professionalName}
-                </span>{" "}
-                cancelou a sessão.
+                {notification.message}
               </p>
               {notification.sessionDate && notification.sessionTime && (
                 <SessionWhen
@@ -321,16 +260,28 @@ export default function ClientNotificationBell({
   const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(
     null,
   );
-  const [notifications, setNotifications] = useState<ClientNotification[]>(
-    INITIAL_NOTIFICATIONS,
-  );
+  const [notifications, setNotifications] = useState<ClientNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dismissRef = useRef(dismissSignal);
 
-  const unreadCount = notifications.filter((notification) => !notification.read)
-    .length;
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchClientNotifications();
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+    } catch {
+      setLoadError("Não foi possível carregar as notificações.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const updatePanelPosition = useCallback(() => {
     if (!containerRef.current) return;
@@ -356,7 +307,12 @@ export default function ClientNotificationBell({
   const openPanel = () => {
     onOpen?.();
     setIsOpen(true);
+    void loadNotifications();
   };
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
 
   useEffect(() => {
     if (dismissRef.current === dismissSignal) return;
@@ -407,25 +363,43 @@ export default function ClientNotificationBell({
     };
   }, [isOpen, closePanel]);
 
-  const removeNotification = (id: string) => {
-    setNotifications((current) =>
-      current.filter((notification) => notification.id !== id),
-    );
+  const removeNotification = useCallback((id: string) => {
+    setNotifications((current) => {
+      const target = current.find((notification) => notification.id === id);
+      if (target && !target.read) {
+        setUnreadCount((count) => Math.max(0, count - 1));
+      }
+      return current.filter((notification) => notification.id !== id);
+    });
+  }, []);
+
+  const dismissNotification = async (id: string) => {
+    try {
+      await markClientNotificationRead(id);
+      removeNotification(id);
+    } catch {
+      toast.error("Não foi possível atualizar a notificação.");
+    }
   };
 
-  const handleAccept = (id: string) => {
-    removeNotification(id);
-    toast.success("Convite aceito");
-  };
-
-  const handleDecline = (id: string) => {
-    removeNotification(id);
-    toast("Convite recusado");
+  const handleDismiss = (id: string) => {
+    void dismissNotification(id);
   };
 
   const handleDelete = (id: string) => {
-    removeNotification(id);
-    toast("Notificação excluída");
+    void dismissNotification(id);
+  };
+
+  const handleClearAll = async () => {
+    try {
+      await markAllClientNotificationsRead();
+      setNotifications((current) =>
+        current.map((notification) => ({ ...notification, read: true })),
+      );
+      setUnreadCount(0);
+    } catch {
+      toast.error("Não foi possível limpar as notificações.");
+    }
   };
 
   const handleEvaluate = (notification: ClientNotification) => {
@@ -449,6 +423,7 @@ export default function ClientNotificationBell({
       setNotifications((current) =>
         current.filter((notification) => notification.id !== notificationId),
       );
+      setUnreadCount((count) => Math.max(0, count - 1));
     };
 
     window.addEventListener(
@@ -481,10 +456,10 @@ export default function ClientNotificationBell({
           <h3 className="text-base font-semibold text-gray-darkest">
             Notificações
           </h3>
-          {notifications.length > 0 && (
+          {notifications.length > 0 && unreadCount > 0 && (
             <button
               type="button"
-              onClick={() => setNotifications([])}
+              onClick={() => void handleClearAll()}
               className="cursor-pointer text-sm font-medium text-blue transition-colors hover:text-blue-dark"
             >
               Limpar tudo
@@ -493,7 +468,22 @@ export default function ClientNotificationBell({
         </div>
 
         <div className="max-h-[min(36rem,calc(100vh-6rem))] overflow-y-auto">
-          {notifications.length === 0 ? (
+          {loading && notifications.length === 0 ? (
+            <div className="px-6 py-10 text-center text-sm text-gray">
+              Carregando notificações…
+            </div>
+          ) : loadError && notifications.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-gray">
+              <p className="text-sm">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => void loadNotifications()}
+                className="cursor-pointer text-sm font-medium text-blue hover:text-blue-dark"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-gray">
               <FontAwesomeIcon icon={faBell} className="text-2xl text-gray-300" />
               <p className="text-sm">Nenhuma notificação no momento</p>
@@ -504,8 +494,7 @@ export default function ClientNotificationBell({
                 <li key={notification.id}>
                   <NotificationCard
                     notification={notification}
-                    onAccept={handleAccept}
-                    onDecline={handleDecline}
+                    onDismiss={handleDismiss}
                     onDelete={handleDelete}
                     onEvaluate={handleEvaluate}
                   />
