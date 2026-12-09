@@ -214,3 +214,20 @@ export type BackendNotificationsPage = {
 export type BackendUnreadNotificationCount = {
   unreadCount: number;
 };
+
+export type ReviewStatus = "PENDING" | "PUBLISHED" | "REJECTED";
+
+/** `POST /api/reviews` */
+export type CreateReviewRequest = {
+  specialistId: string;
+  rating: number;
+  comment: string;
+};
+
+export type CreateReviewResponse = {
+  reviewId: string;
+  specialistId: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+};

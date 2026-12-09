@@ -14,7 +14,11 @@ import {
 import TextareaField from "@/components/TextareaField";
 import SpecialistSummary from "../components/SpecialistSummary";
 import StarRating from "../components/StarRating";
-import { EvaluationFormValues, EvaluationSpecialist } from "../types";
+import {
+  EVALUATION_COMMENT_MAX_LENGTH,
+  EvaluationFormValues,
+  EvaluationSpecialist,
+} from "../types";
 
 type EvaluationViewProps = {
   specialist: EvaluationSpecialist | null;
@@ -77,7 +81,7 @@ export default function EvaluationView({
               placeholder="Descreva aqui"
               value={comment}
               onChange={setComment}
-              maxLength={500}
+              maxLength={EVALUATION_COMMENT_MAX_LENGTH}
               rows={4}
               enableRichText={false}
             />
