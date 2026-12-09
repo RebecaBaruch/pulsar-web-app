@@ -5,8 +5,10 @@ import Home from "../view/index.view";
 import { useAuth } from "@/auth/useAuth";
 import { useRouter } from "next/navigation";
 import { RoutesUrls } from "@/utils/enum/routes-url";
+import { toast } from "sonner";
 import {
   ClientUserApiError,
+  cancelClientSession,
   fetchClientSessions,
 } from "../../services/clientUserApi";
 import type { NextSessionCardProps } from "../../sessions/components/NextSessionsList/NextSessionCard";
@@ -31,6 +33,9 @@ export default function HomeController() {
   const [retryCount, setRetryCount] = React.useState(0);
   const [nextSession, setNextSession] =
     React.useState<NextSessionCardProps | null>(null);
+  const [cancellingSessionId, setCancellingSessionId] = React.useState<
+    string | null
+  >(null);
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -83,10 +88,42 @@ export default function HomeController() {
     setRetryCount((n) => n + 1);
   }, []);
 
+  const reloadNextSession = React.useCallback(async () => {
+    const data = await fetchClientSessions();
+    setSessionsLoadError(null);
+    setNextSession(data.nextSessions[0] ?? null);
+  }, []);
+
+  const handleCancelSession = React.useCallback(
+    async (sessionId: string) => {
+      const confirmed = window.confirm(
+        "Tem certeza que deseja cancelar esta sessão?",
+      );
+      if (!confirmed) return;
+
+      setCancellingSessionId(sessionId);
+      try {
+        await cancelClientSession(sessionId);
+        toast.success("Sessão cancelada");
+        await reloadNextSession();
+      } catch (error) {
+        toast.error(
+          error instanceof ClientUserApiError
+            ? error.message
+            : "Não foi possível cancelar a sessão.",
+        );
+      } finally {
+        setCancellingSessionId(null);
+      }
+    },
+    [reloadNextSession],
+  );
+
   if (loading) return <Home loading={true} />;
 
   const nextSessionMeta = nextSession
     ? {
+        sessionId: nextSession.sessionId,
         profilePictureUrl: nextSession.profilePic,
         name: nextSession.specialistName,
         description: `${nextSession.specialistType} • ${nextSession.credentialCode}`,
@@ -106,6 +143,8 @@ export default function HomeController() {
       sessionsLoadError={sessionsLoadError}
       onRetrySessions={handleRetrySessions}
       nextSession={nextSessionMeta}
+      onCancelSession={handleCancelSession}
+      cancellingSessionId={cancellingSessionId}
     />
   );
 }

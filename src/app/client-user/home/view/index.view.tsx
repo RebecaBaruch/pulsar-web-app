@@ -16,6 +16,7 @@ interface HomeViewProps {
   sessionsLoadError?: string | null;
   onRetrySessions?: () => void;
   nextSession?: {
+    sessionId?: string;
     profilePictureUrl?: string;
     name: string;
     description: string;
@@ -24,6 +25,8 @@ interface HomeViewProps {
     sessionTime: string;
     sessionDate: string;
   } | null;
+  onCancelSession?: (sessionId: string) => void;
+  cancellingSessionId?: string | null;
 }
 
 export default function HomeView({
@@ -33,6 +36,8 @@ export default function HomeView({
   sessionsLoadError = null,
   onRetrySessions,
   nextSession,
+  onCancelSession,
+  cancellingSessionId = null,
 }: HomeViewProps) {
   if (loading) {
     return <HomeSkeleton />;
@@ -54,6 +59,7 @@ export default function HomeView({
           />
         ) : nextSession ? (
           <NextSessionHeader
+            sessionId={nextSession.sessionId}
             profilePictureUrl={nextSession.profilePictureUrl}
             name={nextSession.name}
             description={nextSession.description}
@@ -61,6 +67,8 @@ export default function HomeView({
             daysCount={nextSession.daysCount}
             sessionDate={nextSession.sessionDate}
             sessionTime={nextSession.sessionTime}
+            onCancelSession={onCancelSession}
+            cancelling={cancellingSessionId === nextSession.sessionId}
           />
         ) : (
           <NoSessionHeader />
