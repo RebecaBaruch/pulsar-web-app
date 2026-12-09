@@ -180,3 +180,37 @@ export type BackendResetPasswordRequest = {
   token: string;
   newPassword: string;
 };
+
+export type BackendNotificationType =
+  | "SESSION_SCHEDULED"
+  | "SESSION_RESCHEDULED"
+  | "SESSION_CANCELLED_BY_SPECIALIST"
+  | "SESSION_CANCELLED_BY_CLIENT"
+  | "SESSION_COMPLETION_REQUESTED"
+  | "SESSION_REVIEW_REQUESTED";
+
+/** Item de `GET /api/notifications`. */
+export type BackendNotification = {
+  id: string;
+  type: BackendNotificationType;
+  title: string;
+  message: string;
+  sessionId: string;
+  specialistId: string;
+  read: boolean;
+  createdAt: string;
+  readAt?: string | null;
+};
+
+/** Página Spring (`Page<NotificationResponse>`). */
+export type BackendNotificationsPage = {
+  content: BackendNotification[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+};
+
+export type BackendUnreadNotificationCount = {
+  unreadCount: number;
+};
