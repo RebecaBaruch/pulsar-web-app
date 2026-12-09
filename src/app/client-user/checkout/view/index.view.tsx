@@ -4,7 +4,7 @@ import React from "react";
 import AppointmentResume, {
   AppointmentResumeProps,
 } from "../components/AppointmentResume";
-import BenefitCheck, { BenefitCheckProps } from "../components/BenefitCheck";
+import BenefitCheck from "../components/BenefitCheck";
 import CheckoutCard from "../components/CheckoutCard";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import {
@@ -16,18 +16,14 @@ import PaymentOptions, { PaymentMethod } from "../components/PaymentOptions";
 
 type CheckoutViewProps = {
   appointmentDetails: AppointmentResumeProps;
-  benefitDetails: BenefitCheckProps;
   price: number;
-  discount?: number;
   onPaymentClick?: () => void;
   submitting?: boolean;
 };
 
 export default function CheckoutView({
   appointmentDetails,
-  benefitDetails,
   price,
-  discount,
   onPaymentClick,
   submitting,
   paymentMethod,
@@ -68,13 +64,8 @@ export default function CheckoutView({
           <div
             className={`flex w-full flex-col gap-4 md:p-6 ${clientCardClass}`}
           >
-            <BenefitCheck
-              checked={benefitDetails.checked}
-              onChange={benefitDetails.onChange}
-              benefitTitle={benefitDetails.benefitTitle}
-              benefitDiscount={benefitDetails.benefitDiscount}
-            />
-            <CheckoutCard price={price} discount={discount} />
+            <BenefitCheck />
+            <CheckoutCard price={price} />
             <PrimaryButton
               text={submitting ? "Processando…" : "Ir para o pagamento"}
               type="submit"

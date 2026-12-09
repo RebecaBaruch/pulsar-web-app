@@ -1,44 +1,28 @@
 "use client";
-import { CustomCheckbox } from "@/components/CustomCheckbox";
+
 import { clientCardClass } from "@/components/ClientPage";
+import Link from "next/link";
 import React from "react";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 
-export type BenefitCheckProps = {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  benefitTitle?: string;
-  benefitDiscount?: string;
-};
-
-export default function BenefitCheck({
-  checked = false,
-  onChange,
-  benefitTitle,
-  benefitDiscount,
-}: BenefitCheckProps) {
-  const noBenefit = (
-    <p className="text-xs text-gray-dark">
-      Nenhum benefício disponível no momento.
-    </p>
-  );
-
+export default function BenefitCheck() {
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-sm font-medium">Usar benefício</h2>
-      <div
-        className={`${clientCardClass} flex flex-row items-center p-4 text-gray-darkest`}
-      >
-        {benefitTitle && benefitDiscount ? (
-          <div className="flex flex-row items-center gap-2 text-gray-darkest">
-            <CustomCheckbox checked={checked} onChange={onChange} />
-            <div className="w-full flex flex-row items-center space-between gap-8">
-              <h3 className="text-sm">{benefitTitle}</h3>
-              <p className="text-xs text-gray-dark">{benefitDiscount}</p>
-            </div>
-          </div>
-        ) : (
-          noBenefit
-        )}
+      <h2 className="text-sm font-medium">Benefício corporativo</h2>
+      <div className={`${clientCardClass} flex flex-col gap-2 p-4 text-gray-darkest`}>
+        <p className="text-sm leading-relaxed text-gray">
+          Se você ativou um benefício no{" "}
+          <Link
+            href={RoutesUrls.USER_PROFILE}
+            className="font-medium text-blue hover:text-blue-dark"
+          >
+            seu perfil
+          </Link>
+          , o desconto será aplicado automaticamente neste pagamento.
+        </p>
+        <p className="text-xs text-gray-dark">
+          O valor exibido é o preço da sessão antes do benefício.
+        </p>
       </div>
     </div>
   );
