@@ -1,6 +1,8 @@
 import type {
   BackendSpecialistDetails,
   CreatePaymentRequest,
+  CreateReviewRequest,
+  CreateReviewResponse,
   PaymentProcessedResponse,
   ScheduleSessionRequest,
   ScheduleSessionResponse,
@@ -108,6 +110,20 @@ export async function scheduleSession(
   });
   if (!res.ok) {
     throw new Error(await parseError(res));
+  }
+  return res.json();
+}
+
+export async function submitSpecialistReview(
+  body: CreateReviewRequest,
+): Promise<CreateReviewResponse> {
+  const res = await fetch("/api/reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
   }
   return res.json();
 }

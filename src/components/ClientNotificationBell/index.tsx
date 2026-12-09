@@ -407,6 +407,7 @@ export default function ClientNotificationBell({
     router.push(
       buildEvaluationPath({
         notificationId: notification.id,
+        specialistId: notification.specialistId,
         name: notification.professionalName,
         role: notification.professionalRole ?? "",
         credentialCode: notification.credentialCode ?? "",
