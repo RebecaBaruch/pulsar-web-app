@@ -41,7 +41,7 @@ async function fetchSpecialistsMap(
 
 export async function fetchClientNotificationsFromBackend(): Promise<ClientNotificationsPayload> {
   const [page, unread] = await Promise.all([
-    fetchNotificationsFromBackend({ page: 0, size: 50 }),
+    fetchNotificationsFromBackend({ page: 0, size: 50, unreadOnly: true }),
     fetchUnreadNotificationCountFromBackend(),
   ]);
 
