@@ -2,8 +2,10 @@ export type SessionStatus =
   | "SCHEDULING"
   | "AWAITING_PAYMENT"
   | "CONFIRMED"
+  | "PENDING_COMPLETION"
   | "CANCELLED"
-  | "COMPLETED";
+  | "COMPLETED"
+  | "NO_SHOW";
 
 export type SpecialistType =
   | "PSICOLOGO"
@@ -23,6 +25,8 @@ export type BackendSession = {
   specialistName?: string;
   registrationNumber?: string;
   specialistType?: SpecialistType;
+  /** Quando o cliente já enviou avaliação desta sessão. */
+  reviewSubmitted?: boolean;
 };
 
 /** `GET /api/clients/me/sessions` — `ClientSessionResponse`. */
@@ -110,13 +114,15 @@ export type PaymentMethodBackend =
   | "PIX"
   | "DEBIT_CARD";
 
+/** `POST /api/payments` — o desconto de parceiro é calculado no backend. */
 export type CreatePaymentRequest = {
   sessionId: string;
   specialistId: string;
-  clientId: string;
-  price: number;
-  discount: number;
   paymentMethod: PaymentMethodBackend;
+};
+
+export type RedeemPartnerCodeRequest = {
+  code: string;
 };
 
 export type PaymentProcessedResponse = {
