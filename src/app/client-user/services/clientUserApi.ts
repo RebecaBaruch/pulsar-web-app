@@ -153,35 +153,41 @@ function toBackendPaymentMethod(method: PaymentMethod): CreatePaymentRequest["pa
 export async function createAndProcessPayment(input: {
   sessionId: string;
   specialistId: string;
-  price: number;
-  discount: number;
   paymentMethod: PaymentMethod;
 }): Promise<PaymentProcessedResponse> {
-  const createRes = await fetch("/api/payments", {
+  const res = await fetch("/api/payments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       sessionId: input.sessionId,
       specialistId: input.specialistId,
-      price: input.price,
-      discount: input.discount,
       paymentMethod: toBackendPaymentMethod(input.paymentMethod),
     }),
   });
 
-  if (!createRes.ok) {
-    throw new Error(await parseError(createRes));
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
   }
 
-  const created = (await createRes.json()) as { paymentId: string };
-  const processRes = await fetch(
-    `/api/payments/${created.paymentId}/process`,
-    { method: "POST" },
-  );
+  return res.json();
+}
 
-  if (!processRes.ok) {
-    throw new Error(await parseError(processRes));
+export async function cancelClientSession(sessionId: string): Promise<void> {
+  const res = await fetch(`/api/sessions/${sessionId}/cancel`, {
+    method: "PATCH",
+  });
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
   }
+}
 
-  return processRes.json();
+export async function redeemPartnerBenefitCode(code: string): Promise<void> {
+  const res = await fetch("/api/partners/redeem-code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
 }
