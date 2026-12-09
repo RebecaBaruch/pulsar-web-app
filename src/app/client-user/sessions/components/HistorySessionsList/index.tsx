@@ -31,13 +31,20 @@ export default function HistorySessionsList({
   }
 
   return (
-    <div className="transition-all duration-300 ease-in-out">
-      {sessions.map((session: HistorySessionCardProps) => (
-        <HistorySessionCard
-          key={session.sessionId ?? `${session.specialistId}-${session.sessionDate}-${session.sessionTime}`}
-          {...session}
-        />
-      ))}
+    <div className="transition-all duration-300 ease-in-out motion-reduce:transition-none">
+      <p className="sr-only">
+        {sessions.length}{" "}
+        {sessions.length === 1
+          ? "atendimento no histórico"
+          : "atendimentos no histórico"}
+      </p>
+      <ul className="flex flex-col gap-3 md:gap-4" role="list">
+        {sessions.map((session: HistorySessionCardProps) => (
+          <li key={session.sessionId ?? `${session.specialistId}-${session.sessionDate}-${session.sessionTime}`}>
+            <HistorySessionCard {...session} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React from "react";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
+import SecondaryButton from "@/components/Buttons/SecondaryButton";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { faCalendar, faClock, faFlag } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -19,7 +20,13 @@ export type NextSessionCardProps = {
   isPriority?: boolean;
 };
 
+type NextSessionCardComponentProps = NextSessionCardProps & {
+  onCancel?: (sessionId: string) => void;
+  cancelling?: boolean;
+};
+
 export default function NextSessionCard({
+  sessionId,
   profilePic,
   specialistName,
   specialistType,
@@ -28,7 +35,9 @@ export default function NextSessionCard({
   sessionDate,
   sessionTime,
   isPriority,
-}: NextSessionCardProps) {
+  onCancel,
+  cancelling = false,
+}: NextSessionCardComponentProps) {
   const handleChatClick = () => {
     openWhatsAppChat(specialistWpp, specialistName, sessionDate, sessionTime);
   };
@@ -79,13 +88,21 @@ export default function NextSessionCard({
           </div>
         </div>
       </div>
-      <div className="w-full md:w-fit">
+      <div className="flex w-full flex-col gap-2 md:w-fit">
         <PrimaryButton
           text="Conversar"
           icon={faWhatsapp}
           onClick={handleChatClick}
           color="blue"
         />
+        {sessionId && onCancel && (
+          <SecondaryButton
+            text={cancelling ? "Cancelando…" : "Cancelar sessão"}
+            color="red"
+            isDisabled={cancelling}
+            onClick={() => onCancel(sessionId)}
+          />
+        )}
       </div>
     </div>
   );

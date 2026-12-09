@@ -91,6 +91,11 @@ const PrimaryButton = ({
         disabled:cursor-not-allowed
         text-nowrap
         transition-all duration-300
+        focus:outline-none
+        focus-visible:ring-2
+        focus-visible:ring-blue
+        focus-visible:ring-offset-2
+        motion-reduce:transition-none
         ${colorStyles[color]}
       `}
     >

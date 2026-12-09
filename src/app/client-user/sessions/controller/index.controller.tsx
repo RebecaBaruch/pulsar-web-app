@@ -7,6 +7,7 @@ import { NextSessionCardProps } from "../components/NextSessionsList/NextSession
 import { HistorySessionCardProps } from "../components/HistorySessionsList/HistorySessionCard";
 import {
   ClientUserApiError,
+  cancelClientSession,
   fetchClientSessions,
 } from "../../services/clientUserApi";
 import { useAuth } from "@/auth/useAuth";
@@ -28,6 +29,9 @@ export default function SessionsController() {
   const [historySessions, setHistorySessions] = React.useState<
     HistorySessionCardProps[]
   >([]);
+  const [cancellingSessionId, setCancellingSessionId] = React.useState<
+    string | null
+  >(null);
 
   React.useEffect(() => {
     if (!authLoading && !user) {
@@ -81,6 +85,38 @@ export default function SessionsController() {
     setRetryCount((n) => n + 1);
   }, []);
 
+  const loadSessions = React.useCallback(async () => {
+    const data = await fetchClientSessions();
+    setLoadError(null);
+    setNextSessions(data.nextSessions);
+    setHistorySessions(data.historySessions);
+  }, []);
+
+  const handleCancelSession = React.useCallback(
+    async (sessionId: string) => {
+      const confirmed = window.confirm(
+        "Tem certeza que deseja cancelar esta sessão?",
+      );
+      if (!confirmed) return;
+
+      setCancellingSessionId(sessionId);
+      try {
+        await cancelClientSession(sessionId);
+        toast.success("Sessão cancelada");
+        await loadSessions();
+      } catch (error) {
+        toast.error(
+          error instanceof ClientUserApiError
+            ? error.message
+            : "Não foi possível cancelar a sessão.",
+        );
+      } finally {
+        setCancellingSessionId(null);
+      }
+    },
+    [loadSessions],
+  );
+
   if (authLoading) {
     return (
       <SessionsView loading nextSessions={[]} historySessions={[]} />
@@ -92,6 +128,8 @@ export default function SessionsController() {
       loading={loading}
       loadError={loadError}
       onRetry={handleRetry}
+      onCancelSession={handleCancelSession}
+      cancellingSessionId={cancellingSessionId}
       nextSessions={nextSessions}
       historySessions={historySessions}
     />
