@@ -3,6 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
+import SecondaryButton from "@/components/Buttons/SecondaryButton";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCalendar, faClock } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
@@ -17,6 +18,9 @@ type NextSessionHeaderProps = {
   daysCount: number;
   sessionTime: string;
   sessionDate: string;
+  sessionId?: string;
+  onCancelSession?: (sessionId: string) => void;
+  cancelling?: boolean;
 };
 
 export default function NextSessionHeader({
@@ -27,6 +31,9 @@ export default function NextSessionHeader({
   daysCount,
   sessionTime,
   sessionDate,
+  sessionId,
+  onCancelSession,
+  cancelling = false,
 }: NextSessionHeaderProps) {
   const firstName = name ? name.trim().split(" ")[0] : "";
 
@@ -83,7 +90,7 @@ export default function NextSessionHeader({
         </div>
 
         {/* action button */}
-        <div className="w-full md:w-auto mt-1 md:mt-0">
+        <div className="mt-1 flex w-full flex-col gap-2 md:mt-0 md:w-auto">
           <PrimaryButton
             color="white"
             onClick={() =>
@@ -95,6 +102,14 @@ export default function NextSessionHeader({
             icon={faWhatsapp}
             text={`Conversar com ${firstName}`}
           />
+          {sessionId && onCancelSession && (
+            <SecondaryButton
+              color="red"
+              text={cancelling ? "Cancelando…" : "Cancelar sessão"}
+              isDisabled={cancelling}
+              onClick={() => onCancelSession(sessionId)}
+            />
+          )}
         </div>
 
       </div>

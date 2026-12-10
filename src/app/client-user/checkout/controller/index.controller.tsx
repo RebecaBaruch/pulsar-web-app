@@ -8,6 +8,7 @@ import { PaymentMethod } from "../components/PaymentOptions";
 import { useBooking } from "@/context/BookingContext";
 import { buildSessionWindow } from "@/utils/sessionSchedule";
 import {
+  ClientUserApiError,
   createAndProcessPayment,
   fetchSpecialistDetails,
   scheduleSession,
@@ -20,7 +21,6 @@ export default function CheckoutController() {
 
 function CheckoutControllerInner() {
   const router = useRouter();
-  const [checked, setChecked] = React.useState(false);
   const [paymentMethod, setPaymentMethod] =
     React.useState<PaymentMethod>("pix");
   const [submitting, setSubmitting] = React.useState(false);
@@ -73,21 +73,8 @@ function CheckoutControllerInner() {
       }
     : null;
 
-  const handleBenefitChange = (value: boolean) => {
-    setChecked(value);
-  };
-
   const handlePaymentMethodChange = (value: PaymentMethod) => {
     setPaymentMethod(value);
-  };
-
-  const discount = checked ? Math.round(price * 0.1) : 0;
-
-  const benefitDetails = {
-    checked,
-    onChange: handleBenefitChange,
-    benefitTitle: "Benefício corporativo",
-    benefitDiscount: discount > 0 ? `R$${discount}` : undefined,
   };
 
   const handlePayment = async () => {
@@ -110,8 +97,6 @@ function CheckoutControllerInner() {
       const payment = await createAndProcessPayment({
         sessionId: scheduled.sessionId,
         specialistId: booking.specialistId,
-        price,
-        discount,
         paymentMethod,
       });
 
@@ -124,7 +109,11 @@ function CheckoutControllerInner() {
       router.push(RoutesUrls.CLIENT_SESSIONS);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Erro ao processar pagamento.";
+        error instanceof ClientUserApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "Erro ao processar pagamento.";
       toast.error(message);
     } finally {
       setSubmitting(false);
@@ -148,9 +137,7 @@ function CheckoutControllerInner() {
   return (
     <CheckoutView
       appointmentDetails={appointmentDetails}
-      benefitDetails={benefitDetails}
       price={price}
-      discount={discount > 0 ? discount : undefined}
       paymentMethod={paymentMethod}
       onPaymentMethodChange={handlePaymentMethodChange}
       onPaymentClick={handlePayment}

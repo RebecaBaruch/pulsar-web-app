@@ -6,6 +6,7 @@ import {
 } from "@/utils/sessionSchedule";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
+import { historyReviewPresentation } from "./sessionReview";
 
 const PLACEHOLDER_AVATAR =
   "https://ui-avatars.com/api/?background=2563eb&color=fff&name=";
@@ -171,6 +172,26 @@ export function buildSpecialistMapFromRawSessions(
   return map;
 }
 
+function withHistoryReviewFlags(
+  session: BackendSession,
+  details?: BackendSpecialistDetails,
+): HistorySessionCardProps {
+  const review = historyReviewPresentation(
+    session.status,
+    session.reviewSubmitted,
+  );
+  return {
+    ...toCardBase(session, details),
+    sessionStatus: session.status,
+    reviewState: review.reviewState,
+    reviewUnavailableMessage: review.unavailableMessage,
+    showReviewButton:
+      review.reviewState === "actionable" ||
+      review.reviewState === "unavailable",
+    canSubmitReview: review.reviewState === "actionable",
+  };
+}
+
 function toCardBase(
   session: BackendSession,
   details?: BackendSpecialistDetails,
@@ -206,7 +227,10 @@ export function mapSplitSessionsToCards(
   }));
 
   const historySessions = historySessionsRaw.map((session) =>
-    toCardBase(session, specialistById.get(session.specialistId)),
+    withHistoryReviewFlags(
+      session,
+      specialistById.get(session.specialistId),
+    ),
   );
 
   return { nextSessions, historySessions };
@@ -234,18 +258,24 @@ export function mapSessionToCards(
     const status = String(session.status ?? "CONFIRMED").toUpperCase() as BackendSession["status"];
     const isPast = start.getTime() < now.getTime();
     const isHistory =
-      isPast || status === "COMPLETED" || status === "CANCELLED";
-
-    const base = toCardBase(session, details);
+      isPast ||
+      status === "COMPLETED" ||
+      status === "CANCELLED" ||
+      status === "NO_SHOW" ||
+      status === "PENDING_COMPLETION";
 
     if (isHistory) {
-      historySessions.push(base);
+      historySessions.push(withHistoryReviewFlags(session, details));
     } else if (
       status === "CONFIRMED" ||
       status === "AWAITING_PAYMENT" ||
-      status === "SCHEDULING"
+      status === "SCHEDULING" ||
+      status === "PENDING_COMPLETION"
     ) {
-      nextSessions.push({ ...base, isPriority: nextSessions.length === 0 });
+      nextSessions.push({
+        ...toCardBase(session, details),
+        isPriority: nextSessions.length === 0,
+      });
     }
   }
 
@@ -312,6 +342,8 @@ function normalizeSession(raw: unknown): BackendSession | null {
       ? (statusRaw.toUpperCase() as BackendSession["status"])
       : undefined;
 
+  const reviewSubmitted = readReviewSubmittedFlag(s);
+
   return {
     sessionId,
     specialistId,
@@ -329,5 +361,23 @@ function normalizeSession(raw: unknown): BackendSession | null {
       typeof s.specialistType === "string"
         ? (s.specialistType as BackendSession["specialistType"])
         : undefined,
+    reviewSubmitted,
   };
+}
+
+function readReviewSubmittedFlag(s: Record<string, unknown>): boolean {
+  const candidates = [
+    s.reviewSubmitted,
+    s.hasReview,
+    s.reviewed,
+    s.clientReviewed,
+    s.evaluationSubmitted,
+  ];
+
+  for (const value of candidates) {
+    if (typeof value === "boolean") return value;
+    if (value === "true" || value === 1) return true;
+  }
+
+  return false;
 }

@@ -9,12 +9,16 @@ interface NextSessionsListProps {
   sessions: NextSessionCardProps[];
   loadError?: string | null;
   onRetry?: () => void;
+  onCancelSession?: (sessionId: string) => void;
+  cancellingSessionId?: string | null;
 }
 
 export default function NextSessionsList({
   sessions,
   loadError = null,
   onRetry,
+  onCancelSession,
+  cancellingSessionId = null,
 }: NextSessionsListProps) {
   if (!sessions) {
     return <SessionsSkeleton />;
@@ -34,6 +38,8 @@ export default function NextSessionsList({
         <NextSessionCard
           key={session.sessionId ?? `${session.specialistId}-${session.startTimeIso ?? session.sessionDate}-${session.sessionTime}`}
           {...session}
+          onCancel={onCancelSession}
+          cancelling={cancellingSessionId === session.sessionId}
         />
       ))}
     </div>

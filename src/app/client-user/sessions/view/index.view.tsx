@@ -13,6 +13,8 @@ interface SessionsViewProps {
   loading: boolean;
   loadError?: string | null;
   onRetry?: () => void;
+  onCancelSession?: (sessionId: string) => void;
+  cancellingSessionId?: string | null;
   nextSessions: NextSessionCardProps[];
   historySessions: HistorySessionCardProps[];
 }
@@ -21,19 +23,27 @@ export default function SessionsView({
   loading,
   loadError = null,
   onRetry,
+  onCancelSession,
+  cancellingSessionId = null,
   nextSessions,
   historySessions,
 }: SessionsViewProps) {
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("next");
 
-  const listContent = loading ? (
+  const nextContent = loading ? (
     <SessionsSkeleton />
-  ) : activeTab === "next" ? (
+  ) : (
     <NextSessionsList
       sessions={nextSessions}
       loadError={loadError}
       onRetry={onRetry}
+      onCancelSession={onCancelSession}
+      cancellingSessionId={cancellingSessionId}
     />
+  );
+
+  const historyContent = loading ? (
+    <SessionsSkeleton />
   ) : (
     <HistorySessionsList
       sessions={historySessions}
@@ -47,10 +57,26 @@ export default function SessionsView({
       <SessionsHeader activeTab={activeTab} setActiveTab={setActiveTab} />
 
       <div
-        className={`${clientCardClass} max-h-[calc(100dvh-17rem)] overflow-x-hidden overflow-y-auto p-4 scrollbar-thin scrollbar-thumb-gray-300 transition-all duration-300 ease-in-out md:max-h-[calc(100dvh-14rem)]`}
-        aria-label="Lista de sessões"
+        className={`${clientCardClass} overflow-x-hidden p-4 transition-all duration-300 ease-in-out motion-reduce:transition-none md:p-5`}
       >
-        {listContent}
+        <div
+          id="sessions-panel-next"
+          role="tabpanel"
+          aria-labelledby="sessions-tab-next"
+          hidden={activeTab !== "next"}
+          tabIndex={activeTab === "next" ? 0 : undefined}
+        >
+          {nextContent}
+        </div>
+        <div
+          id="sessions-panel-history"
+          role="tabpanel"
+          aria-labelledby="sessions-tab-history"
+          hidden={activeTab !== "history"}
+          tabIndex={activeTab === "history" ? 0 : undefined}
+        >
+          {historyContent}
+        </div>
       </div>
     </ClientPageShell>
   );

@@ -14,6 +14,14 @@ type SecondaryButtonProps = {
   isDisabled?: boolean;
   color?: ColorOption;
   type?: "button" | "submit" | "reset";
+  size?: "default" | "compact";
+  fullWidth?: boolean;
+  "aria-describedby"?: string;
+};
+
+const sizeStyles = {
+  default: "p-3 py-4 lg:py-3 text-xs lg:text-sm",
+  compact: "px-3 py-2 text-[11px] md:px-3 md:py-3 md:text-xs lg:text-sm",
 };
 
 const SecondaryButton = ({
@@ -22,6 +30,9 @@ const SecondaryButton = ({
   isDisabled,
   color = "blue",
   type = "button",
+  size = "default",
+  fullWidth = true,
+  "aria-describedby": ariaDescribedBy,
 }: SecondaryButtonProps) => {
   return (
     <button
@@ -29,19 +40,27 @@ const SecondaryButton = ({
       type={type}
       disabled={isDisabled}
       aria-disabled={isDisabled}
+      aria-describedby={ariaDescribedBy}
       className={`
-    w-full
+    ${fullWidth ? "w-full" : "w-auto"}
     border
     bg-transparent
-    text-xs
-    lg:text-sm
     font-semibold
-    p-3 py-4 lg:py-3
+    whitespace-nowrap
     rounded
     cursor-pointer
-    disabled:opacity-50
     disabled:cursor-not-allowed
+    disabled:border-gray-light
+    disabled:bg-gray-lightest
+    disabled:text-gray
+    disabled:opacity-100
     transition-colors
+    focus:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-blue
+    focus-visible:ring-offset-2
+    motion-reduce:transition-none
+    ${sizeStyles[size]}
     ${colorStyles[color]}
   `}
     >
