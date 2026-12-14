@@ -38,6 +38,10 @@ interface AvailabilityViewProps {
   setStartDate: (value: string) => void;
   endDate: string;
   setEndDate: (value: string) => void;
+  startTime: string;
+  setStartTime: (value: string) => void;
+  endTime: string;
+  setEndTime: (value: string) => void;
   reason: string;
   setReason: (value: string) => void;
   onAddBlock: () => void;
@@ -66,6 +70,10 @@ export const AvailabilityView: React.FC<AvailabilityViewProps> = ({
   setStartDate,
   endDate,
   setEndDate,
+  startTime,
+  setStartTime,
+  endTime,
+  setEndTime,
   reason,
   setReason,
   onAddBlock,
@@ -123,6 +131,10 @@ export const AvailabilityView: React.FC<AvailabilityViewProps> = ({
               setStartDate={setStartDate}
               endDate={endDate}
               setEndDate={setEndDate}
+              startTime={startTime}
+              setStartTime={setStartTime}
+              endTime={endTime}
+              setEndTime={setEndTime}
               reason={reason}
               setReason={setReason}
               onAddBlock={onAddBlock}

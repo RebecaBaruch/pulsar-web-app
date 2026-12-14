@@ -15,6 +15,8 @@ export function useSpecificBlocks() {
   const [blockType, setBlockType] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTime, setEndTime] = useState("18:00");
   const [reason, setReason] = useState("");
 
   const handleAddBlock = () => {
@@ -32,6 +34,8 @@ export function useSpecificBlocks() {
     setBlockType("");
     setStartDate("");
     setEndDate("");
+    setStartTime("08:00");
+    setEndTime("18:00");
     setReason("");
   };
 
@@ -48,6 +52,10 @@ export function useSpecificBlocks() {
     setStartDate,
     endDate,
     setEndDate,
+    startTime,
+    setStartTime,
+    endTime,
+    setEndTime,
     reason,
     setReason,
     handleAddBlock,
