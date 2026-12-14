@@ -9,13 +9,18 @@ import { AppointmentData } from "../types";
 import { ScheduleSkeleton } from "../components/ScheduleSkeleton";
 import { useCancelAppointment } from "../hooks/useCancelAppointment";
 import { useRescheduleAppointment } from "../hooks/useRescheduleAppointment";
-import { fetchSpecialistCalendar } from "../../services/specialistApi";
+import {
+  fetchSpecialistCalendar,
+  fetchSpecialistSessionDetails,
+} from "../../services/specialistApi";
 
 export default function HomeController(): JSX.Element {
   const [isLoading, setIsLoading] = React.useState(true);
   const [appointments, setAppointments] = React.useState<AppointmentData[]>([]);
 
   const [selectedAppointment, setSelectedAppointment] =
+    React.useState<AppointmentData | null>(null);
+  const [drawerAppointment, setDrawerAppointment] =
     React.useState<AppointmentData | null>(null);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] =
     React.useState(false);
@@ -45,6 +50,39 @@ export default function HomeController(): JSX.Element {
     setIsLoading(true);
     reloadCalendar();
   }, [reloadCalendar]);
+
+  React.useEffect(() => {
+    if (!selectedAppointment?.id) {
+      setDrawerAppointment(selectedAppointment);
+      return;
+    }
+
+    setDrawerAppointment(selectedAppointment);
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const details = await fetchSpecialistSessionDetails(
+          selectedAppointment.id,
+        );
+        if (cancelled) return;
+        setDrawerAppointment({
+          ...selectedAppointment,
+          patientName: details.clientName || selectedAppointment.patientName,
+          phone: details.clientPhone || selectedAppointment.phone,
+          email: details.clientEmail || selectedAppointment.email,
+        });
+      } catch {
+        if (!cancelled) {
+          setDrawerAppointment(selectedAppointment);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAppointment]);
 
   const handleReschedule = (_id: string) => {
     setIsRescheduleModalOpen(true);
@@ -78,7 +116,7 @@ export default function HomeController(): JSX.Element {
       timeSlots={timeSlots}
       appointments={appointments}
       viewMode={calendar.viewMode}
-      selectedAppointment={selectedAppointment}
+      selectedAppointment={drawerAppointment}
       onViewModeChange={calendar.setViewMode}
       onSelectAppointment={setSelectedAppointment}
       onNext={calendar.handleNext}
