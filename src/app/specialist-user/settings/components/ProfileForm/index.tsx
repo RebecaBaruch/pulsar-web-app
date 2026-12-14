@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId, useRef } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faUser,
@@ -6,6 +6,8 @@ import {
   faUpload,
 } from "@fortawesome/free-solid-svg-icons";
 import InputField from "@/components/InputField";
+import CountryCodeSelect from "@/components/CountryCodeSelect";
+import { formatPhone } from "@/utils/input-formatting";
 import { useProfileForm, ProfileFormData } from "../../hooks/useProfileForm";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SecondaryButton from "@/components/Buttons/SecondaryButton";
@@ -13,18 +15,27 @@ import Image from "next/image";
 
 interface ProfileFormProps {
   initialData: ProfileFormData;
+  onProfileSaved?: (data: ProfileFormData) => void;
 }
 
-export const ProfileForm: React.FC<ProfileFormProps> = ({ initialData }) => {
+export const ProfileForm: React.FC<ProfileFormProps> = ({
+  initialData,
+  onProfileSaved,
+}) => {
   const {
     formData,
     isDirty,
     shouldValidate,
     isSubmitting,
+    isUploadingAvatar,
     handleChange,
     handleReset,
     handleSubmit,
-  } = useProfileForm(initialData);
+    handleAvatarUpload,
+  } = useProfileForm(initialData, { onProfileSaved });
+
+  const fileInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const avatarSrc = formData.avatarUrl || "/placeholder-avatar.png";
   const avatarIsDataUrl = avatarSrc.startsWith("data:");
@@ -49,13 +60,28 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({ initialData }) => {
           <h4 className="text-sm font-semibold text-gray-900">
             Foto de perfil
           </h4>
-          <p className="text-xs text-gray-500">JP ou PNG. Máx. 5MB.</p>
+          <p className="text-xs text-gray-500">JPG ou PNG. Máx. 5MB.</p>
+          <input
+            ref={fileInputRef}
+            id={fileInputId}
+            type="file"
+            accept="image/png,image/jpeg"
+            className="sr-only"
+            disabled={isUploadingAvatar || isSubmitting}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleAvatarUpload(file);
+              e.target.value = "";
+            }}
+          />
           <button
             type="button"
-            className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 border border-blue text-blue bg-blue-20 rounded-lg text-xs font-medium hover:bg-blue-50 transition-colors cursor-pointer"
+            disabled={isUploadingAvatar || isSubmitting}
+            onClick={() => fileInputRef.current?.click()}
+            className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 border border-blue text-blue bg-blue-20 rounded-lg text-xs font-medium hover:bg-blue-50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <FontAwesomeIcon icon={faUpload} className="text-xs" />
-            Upload
+            {isUploadingAvatar ? "Enviando..." : "Upload"}
           </button>
         </div>
       </div>
@@ -104,7 +130,7 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({ initialData }) => {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-4">
           <InputField
             label="Email"
             type="email"
@@ -113,16 +139,27 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({ initialData }) => {
             onChange={(val) => handleChange("email", val)}
             required
             shouldValidate={shouldValidate}
+            className="w-full lg:min-w-0 lg:flex-1"
           />
-          <InputField
-            label="Telefone"
-            type="tel"
-            placeholder="(00) 00000-0000"
-            value={formData.phone}
-            onChange={(val) => handleChange("phone", val)}
-            required
-            shouldValidate={shouldValidate}
-          />
+          <div className="flex w-full items-end gap-4 lg:contents">
+            <div className="w-[7.5rem] shrink-0">
+              <CountryCodeSelect
+                label="Código do país"
+                value={formData.phoneCountryCode}
+                onChange={(val) => handleChange("phoneCountryCode", val)}
+              />
+            </div>
+            <InputField
+              className="min-w-0 flex-1 lg:w-[13.5rem] lg:max-w-[13.5rem] lg:flex-none"
+              label="Número de telefone"
+              type="tel"
+              placeholder="(XX) XXXXX-XXXX"
+              value={formData.phone}
+              onChange={(val) => handleChange("phone", formatPhone(val))}
+              required
+              shouldValidate={shouldValidate}
+            />
+          </div>
         </div>
       </div>
 
@@ -146,6 +183,7 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({ initialData }) => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <InputField
             label="CEP"
+            type="cep"
             placeholder="00000-000"
             value={formData.cep}
             onChange={(val) => handleChange("cep", val)}

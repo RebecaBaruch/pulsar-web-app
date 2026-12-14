@@ -5,8 +5,14 @@ import SettingsView from "../view/index.view";
 import { useSettingsController } from "../hooks/useSettingsController";
 
 export default function SettingsController() {
-  const { activeTab, setActiveTab, profileData, profileDetailsData, loading } =
-    useSettingsController();
+  const {
+    activeTab,
+    setActiveTab,
+    profileData,
+    profileDetailsData,
+    loading,
+    onProfileSaved,
+  } = useSettingsController();
 
   if (loading) {
     return (
@@ -20,6 +26,7 @@ export default function SettingsController() {
       onTabChange={setActiveTab}
       profileData={profileData}
       profileDetailsData={profileDetailsData}
+      onProfileSaved={onProfileSaved}
     />
   );
 }

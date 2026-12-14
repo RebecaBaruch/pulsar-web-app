@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/useAuth";
 import { SettingsTabType } from "../components/SettingsTabs";
@@ -12,6 +12,7 @@ const emptyProfile: ProfileFormData = {
   cpf: "",
   birthDate: "",
   email: "",
+  phoneCountryCode: "+55",
   phone: "",
   cep: "",
   neighborhood: "",
@@ -71,11 +72,16 @@ export const useSettingsController = () => {
     };
   }, [user]);
 
+  const onProfileSaved = useCallback((data: ProfileFormData) => {
+    setProfileData(data);
+  }, []);
+
   return {
     activeTab,
     setActiveTab,
     profileData,
     profileDetailsData,
     loading,
+    onProfileSaved,
   };
 };

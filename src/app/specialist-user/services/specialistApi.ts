@@ -279,30 +279,43 @@ export async function fetchSpecialistSettings(): Promise<SpecialistSettingsPaylo
   return res.json();
 }
 
+type MeResponse = { user?: import("@/app/client-user/profile/profile-types").LocalUser };
+
 export async function saveSpecialistPersonalProfile(
   profile: ProfileFormData,
-): Promise<void> {
-  const { localUserToUpdatePayload } = await import(
-    "@/app/client-user/services/profileMapper"
-  );
-
-  const res = await fetch("/api/me", {
+): Promise<NonNullable<MeResponse["user"]>> {
+  const res = await fetch("/api/specialists/me/profile", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(
-      localUserToUpdatePayload({
-        name: profile.name,
-        email: profile.email,
-        phone: profile.phone,
-        cpf: profile.cpf,
-        birthDate: profile.birthDate,
-        cep: profile.cep,
-        street: profile.street,
-        neighborhood: profile.neighborhood,
-        city: profile.city,
-        uf: profile.uf,
-      }),
-    ),
+    body: JSON.stringify({
+      name: profile.name,
+      email: profile.email,
+      phoneCountryCode: profile.phoneCountryCode,
+      phone: profile.phone,
+      cpf: profile.cpf,
+      birthDate: profile.birthDate,
+      cep: profile.cep,
+      street: profile.street,
+      neighborhood: profile.neighborhood,
+      city: profile.city,
+      uf: profile.uf,
+    }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as MeResponse;
+  if (!data.user) {
+    throw new Error("Resposta inválida ao salvar o perfil.");
+  }
+  return data.user;
+}
+
+export async function uploadSpecialistProfilePhoto(
+  base64Image: string,
+): Promise<void> {
+  const res = await fetch("/api/specialists/me/profile/photo", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ base64Image }),
   });
   if (!res.ok) throw new Error(await parseError(res));
 }

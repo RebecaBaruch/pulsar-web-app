@@ -13,6 +13,7 @@ interface SettingsViewProps {
   onTabChange: (tab: SettingsTabType) => void;
   profileData: ProfileFormData;
   profileDetailsData: ProfileDetailsData;
+  onProfileSaved?: (data: ProfileFormData) => void;
 }
 
 export default function SettingsView({
@@ -20,6 +21,7 @@ export default function SettingsView({
   onTabChange,
   profileData,
   profileDetailsData,
+  onProfileSaved,
 }: SettingsViewProps) {
   return (
     <div className="flex flex-col gap-4 md:gap-6 w-full max-w-6xl mx-auto">
@@ -45,8 +47,8 @@ export default function SettingsView({
                 Meu Perfil
               </h2>
               <ProfileForm
-                key={`${profileData.email}-${profileData.name}-${profileData.phone}`}
                 initialData={profileData}
+                onProfileSaved={onProfileSaved}
               />
             </div>
           )}

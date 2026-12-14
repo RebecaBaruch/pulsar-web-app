@@ -20,6 +20,7 @@ import {
   isPhoneIntlBrComplete,
   phoneIntlBrToStorage,
 } from "@/utils/phone-intl-br";
+import { combinePhoneStorage } from "@/utils/phone-country-local";
 
 function pickNonEmpty(...values: (string | undefined | null)[]): string {
   for (const value of values) {
@@ -53,6 +54,13 @@ function readBirthday(profile: BackendClientProfile | null): string | undefined 
   return raw ? raw.slice(0, 10) : undefined;
 }
 
+/** Corpo de `GET /api/users/me` (com ou sem wrapper `data`). */
+export function readBackendUserMeRecord(
+  raw: unknown,
+): Record<string, unknown> | null {
+  return unwrapBackendProfileBody(raw);
+}
+
 function unwrapBackendProfileBody(raw: unknown): Record<string, unknown> | null {
   if (raw == null || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
@@ -70,8 +78,12 @@ function mapAddressResponse(raw: unknown): BackendAddressResponse | undefined {
   const street = readProfileString(address, "street");
   const city = readProfileString(address, "city");
   const state = readProfileString(address, "state");
-  const zipcode = readProfileString(address, "zipcode");
-  const neighbourhood = readProfileString(address, "neighbourhood");
+  const zipcode = readProfileString(address, "zipcode", "zipCode");
+  const neighbourhood = readProfileString(
+    address,
+    "neighbourhood",
+    "neighborhood",
+  );
 
   if (!street && !city && !state && !zipcode && !neighbourhood) {
     return undefined;
@@ -114,8 +126,9 @@ export function parseBackendClientProfile(
     birthday: readProfileString(source, "birthday") || undefined,
   };
 
-  if (source.addressResponse) {
-    profile.addressResponse = mapAddressResponse(source.addressResponse);
+  const addressRaw = source.addressResponse ?? source.address;
+  if (addressRaw) {
+    profile.addressResponse = mapAddressResponse(addressRaw);
   }
 
   if (source.emergencyContact) {
@@ -218,12 +231,18 @@ export function localUserToUpdatePayload(
   if (form.email?.trim() && fieldIsValid(errors, "email")) {
     payload.email = form.email.trim();
   }
-  if (
-    form.phone?.trim() &&
-    fieldIsValid(errors, "phone") &&
-    isPhoneIntlBrComplete(form.phone)
-  ) {
-    payload.telephone = phoneIntlBrToStorage(form.phone);
+  if (form.phone?.trim() && fieldIsValid(errors, "phone")) {
+    if (form.phoneCountryCode !== undefined) {
+      const localDigits = form.phone.replace(/\D/g, "");
+      if (/^\d{10,11}$/.test(localDigits)) {
+        payload.telephone = combinePhoneStorage(
+          form.phoneCountryCode,
+          form.phone,
+        );
+      }
+    } else if (isPhoneIntlBrComplete(form.phone)) {
+      payload.telephone = phoneIntlBrToStorage(form.phone);
+    }
   }
   if (form.birthDate?.trim()) {
     payload.birthday = form.birthDate.trim().slice(0, 10);

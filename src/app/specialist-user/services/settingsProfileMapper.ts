@@ -1,6 +1,13 @@
 import { AuthUser } from "@/auth/authTypes";
 import { specialistTypeLabel } from "@/utils/specialistTypeLabel";
 import type { BackendSpecialistDetails } from "@/types/backend";
+import type { LocalUser } from "@/app/client-user/profile/profile-types";
+import {
+  DEFAULT_PHONE_COUNTRY_CODE,
+  splitPhoneStorage,
+} from "@/utils/phone-country-local";
+import { formatCepBr } from "@/utils/cep-br";
+import { formatCpfBr } from "@/utils/cpf-br";
 import type { ProfileFormData } from "../settings/hooks/useProfileForm";
 import type { ProfileDetailsData } from "../settings/hooks/useProfileDetailsForm";
 
@@ -69,6 +76,73 @@ function resolveAvatarUrl(
   return `data:image/jpeg;base64,${base64}`;
 }
 
+type ProfileCompareOptions = {
+  /** `GET /api/users/me` do especialista ainda não devolve data de nascimento. */
+  ignoreBirthDate?: boolean;
+};
+
+function normalizeProfileFormCompare(
+  data: ProfileFormData,
+  options?: ProfileCompareOptions,
+) {
+  const normalized = {
+    name: data.name.trim(),
+    email: data.email.trim(),
+    birthDate: data.birthDate.trim().slice(0, 10),
+    phone: data.phone.replace(/\D/g, ""),
+    phoneCountryCode: data.phoneCountryCode.replace(/\D/g, ""),
+    cep: data.cep.replace(/\D/g, ""),
+    neighborhood: data.neighborhood.trim(),
+    street: data.street.trim(),
+    city: data.city.trim(),
+    uf: data.uf.trim().toUpperCase(),
+  };
+
+  if (options?.ignoreBirthDate) {
+    const { birthDate: _ignored, ...withoutBirthDate } = normalized;
+    return withoutBirthDate;
+  }
+
+  return normalized;
+}
+
+/** Confere se o perfil retornado pelo servidor reflete o que foi enviado. */
+export function profileFormMatchesAttempt(
+  fromServer: ProfileFormData,
+  attempted: ProfileFormData,
+  options?: ProfileCompareOptions,
+): boolean {
+  return (
+    JSON.stringify(normalizeProfileFormCompare(fromServer, options)) ===
+    JSON.stringify(normalizeProfileFormCompare(attempted, options))
+  );
+}
+
+export function profileFormDataFromLocalUser(
+  user: LocalUser,
+  current: ProfileFormData,
+): ProfileFormData {
+  const phoneParts = splitPhoneStorage(
+    user.phone,
+    user.phoneCountryCode ?? current.phoneCountryCode ?? DEFAULT_PHONE_COUNTRY_CODE,
+  );
+
+  return {
+    avatarUrl: user.avatarUrl ?? current.avatarUrl,
+    name: user.name ?? "",
+    cpf: formatCpfBr(user.cpf ?? current.cpf),
+    birthDate: user.birthDate ?? "",
+    email: user.email ?? "",
+    phoneCountryCode: phoneParts.countryCode,
+    phone: phoneParts.nationalPhone,
+    cep: user.cep ? formatCepBr(user.cep) : "",
+    neighborhood: user.neighborhood ?? "",
+    street: user.street ?? "",
+    city: user.city ?? "",
+    uf: user.uf ?? "",
+  };
+}
+
 export function mapSpecialistSettings(
   profile: BackendSpecialistProfile,
   detailsRaw: Record<string, unknown>,
@@ -89,7 +163,8 @@ export function mapSpecialistSettings(
       : "R$ —";
 
   const profileRecord = profile as unknown as Record<string, unknown>;
-  const phone = readString(profileRecord, "telephone", "phone", "phoneNumber");
+  const phoneRaw = readString(profileRecord, "telephone", "phone", "phoneNumber");
+  const phoneParts = splitPhoneStorage(phoneRaw);
 
   const specialties =
     profile.clinicalSpecialties ??
@@ -110,11 +185,12 @@ export function mapSpecialistSettings(
     profile: {
       avatarUrl: resolveAvatarUrl(sessionUser, profile, details),
       name: profile.name ?? sessionUser.name ?? "",
-      cpf: profile.cpf ?? "",
+      cpf: formatCpfBr(profile.cpf),
       birthDate: readBirthday(profile),
       email: profile.email ?? sessionUser.email ?? "",
-      phone,
-      cep: address?.zipcode ?? address?.zipCode ?? "",
+      phoneCountryCode: phoneParts.countryCode,
+      phone: phoneParts.nationalPhone,
+      cep: formatCepBr(address?.zipcode ?? address?.zipCode ?? ""),
       neighborhood: address?.neighbourhood ?? "",
       street: address?.street ?? "",
       city: address?.city ?? "",
