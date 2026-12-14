@@ -5,6 +5,10 @@ import {
   mapAvailabilitiesToWeek,
   mapBlocksResponse,
 } from "./availabilityMapper";
+import {
+  buildAvailabilityBlockPayload,
+  type BlockFormInput,
+} from "./availabilityBlockMapper";
 import type { AppointmentData } from "../schedule/types";
 import type { DayAvailability } from "../availability/types";
 import type { ProfileFormData } from "../settings/hooks/useProfileForm";
@@ -72,6 +76,16 @@ export async function fetchNextSpecialistSession(): Promise<SpecialistNextSessio
   return next ? mapAppointmentToNextSession(next) : null;
 }
 
+export class SpecialistApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "SpecialistApiError";
+    this.status = status;
+  }
+}
+
 async function parseError(res: Response): Promise<string> {
   try {
     const data = await res.json();
@@ -81,6 +95,18 @@ async function parseError(res: Response): Promise<string> {
   }
 }
 
+async function ensureOk(res: Response): Promise<void> {
+  if (res.ok) return;
+  throw new SpecialistApiError(await parseError(res), res.status);
+}
+
+function toBackendLocalTime(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+  return trimmed;
+}
+
 export async function fetchSpecialistDashboard() {
   const res = await fetch("/api/specialists/me/dashboard", {
     cache: "no-store",
@@ -88,6 +114,38 @@ export async function fetchSpecialistDashboard() {
   if (!res.ok) throw new Error(await parseError(res));
   const data = await res.json();
   return mapDashboardResponse(data);
+}
+
+export type SpecialistSessionDetails = {
+  sessionId: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  whatsappUrl?: string;
+  startsAt?: string;
+  endsAt?: string;
+  status?: string;
+};
+
+export async function fetchSpecialistSessionDetails(
+  sessionId: string,
+): Promise<SpecialistSessionDetails> {
+  const res = await fetch(`/api/specialists/me/calendar/${sessionId}`, {
+    cache: "no-store",
+  });
+  await ensureOk(res);
+  const data = (await res.json()) as Record<string, unknown>;
+  return {
+    sessionId: String(data.sessionId ?? sessionId),
+    clientName: String(data.clientName ?? ""),
+    clientEmail: String(data.clientEmail ?? ""),
+    clientPhone: String(data.clientPhone ?? ""),
+    whatsappUrl:
+      typeof data.whatsappUrl === "string" ? data.whatsappUrl : undefined,
+    startsAt: typeof data.startsAt === "string" ? data.startsAt : undefined,
+    endsAt: typeof data.endsAt === "string" ? data.endsAt : undefined,
+    status: typeof data.status === "string" ? data.status : undefined,
+  };
 }
 
 export async function fetchSpecialistCalendar(input: {
@@ -146,7 +204,7 @@ export async function patchAvailabilityDay(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ dayOfWeek, enabled }),
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  await ensureOk(res);
 }
 
 export async function upsertAvailabilityRange(input: {
@@ -160,11 +218,11 @@ export async function upsertAvailabilityRange(input: {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        startTime: input.start,
-        endTime: input.end,
+        startTime: toBackendLocalTime(input.start),
+        endTime: toBackendLocalTime(input.end),
       }),
     });
-    if (!res.ok) throw new Error(await parseError(res));
+    await ensureOk(res);
     return;
   }
 
@@ -173,16 +231,16 @@ export async function upsertAvailabilityRange(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       dayOfWeek: input.dayOfWeek,
-      startTime: input.start,
-      endTime: input.end,
+      startTime: toBackendLocalTime(input.start),
+      endTime: toBackendLocalTime(input.end),
     }),
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  await ensureOk(res);
 }
 
 export async function deleteAvailability(id: string) {
   const res = await fetch(`/api/availabilities/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error(await parseError(res));
+  await ensureOk(res);
 }
 
 export async function fetchAvailabilityBlocks() {
@@ -192,13 +250,14 @@ export async function fetchAvailabilityBlocks() {
   return mapBlocksResponse(data);
 }
 
-export async function createAvailabilityBlock(body: Record<string, unknown>) {
+export async function createAvailabilityBlock(input: BlockFormInput) {
+  const payload = buildAvailabilityBlockPayload(input);
   const res = await fetch("/api/availabilities/blocks", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  await ensureOk(res);
   return res.json();
 }
 
@@ -257,5 +316,42 @@ export async function changeSpecialistPassword(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export type SpecialistNotificationsResponse = {
+  notifications: import("./specialistNotificationMappers").SpecialistNotificationItem[];
+  unreadCount: number;
+};
+
+export async function fetchSpecialistNotifications(): Promise<SpecialistNotificationsResponse> {
+  const res = await fetch("/api/specialists/me/notifications", {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function fetchSpecialistUnreadNotificationCount(): Promise<number> {
+  const res = await fetch("/api/notifications/unread/count", {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { unreadCount?: number };
+  const count = data.unreadCount;
+  return typeof count === "number" && Number.isFinite(count) ? count : 0;
+}
+
+export async function markSpecialistNotificationRead(
+  notificationId: string,
+): Promise<void> {
+  const res = await fetch(`/api/notifications/${notificationId}/read`, {
+    method: "PATCH",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function markAllSpecialistNotificationsRead(): Promise<void> {
+  const res = await fetch("/api/notifications/read-all", { method: "PATCH" });
   if (!res.ok) throw new Error(await parseError(res));
 }
