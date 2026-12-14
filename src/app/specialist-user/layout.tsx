@@ -18,7 +18,7 @@ export default function SpecialistLayout({
 
   useEffect(() => {
     if (!loading && (!user || user.role !== "SPECIALIST")) {
-      router.replace(RoutesUrls.LOGIN);
+      router.replace(RoutesUrls.USER_TYPE);
     }
   }, [user, loading, router]);
 
