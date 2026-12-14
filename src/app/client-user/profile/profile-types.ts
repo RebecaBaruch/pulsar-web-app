@@ -4,6 +4,8 @@ export type LocalUser = Partial<AuthUser> & {
   cpf?: string;
   birthDate?: string;
   phone?: string;
+  /** Quando definido, `phone` é só DDD + número (sem DDI). */
+  phoneCountryCode?: string;
   emergencyName?: string;
   emergencyRelation?: string;
   emergencyPhone?: string;

@@ -1,6 +1,6 @@
 import type { LocalUser } from "./profile-types";
 import { validateCepBr } from "@/utils/cep-br";
-import { validateEmail } from "@/utils/inputs-validation";
+import { validateEmail, validatePhone } from "@/utils/inputs-validation";
 import {
   isRelationshipDegree,
   normalizeRelationshipDegree,
@@ -39,6 +39,7 @@ function minText(value: string, min = 2): string | undefined {
 export function validateProfileField(
   key: ProfileFormFieldKey,
   rawValue: string | undefined,
+  form?: LocalUser,
 ): string | undefined {
   const value = rawValue?.trim() ?? "";
   if (!value) return undefined;
@@ -50,6 +51,10 @@ export function validateProfileField(
     case "email":
       return validateEmail(value);
     case "phone":
+      if (form?.phoneCountryCode !== undefined) {
+        return validatePhone(rawValue);
+      }
+      return validatePhoneIntlBr(rawValue);
     case "emergencyPhone":
       return validatePhoneIntlBr(rawValue);
     case "cep":
@@ -81,7 +86,7 @@ export function validateProfileForm(
   const errors: Partial<Record<ProfileFormFieldKey, string>> = {};
 
   for (const key of PROFILE_FORM_FIELD_KEYS) {
-    const err = validateProfileField(key, form[key]);
+    const err = validateProfileField(key, form[key], form);
     if (err) errors[key] = err;
   }
 
