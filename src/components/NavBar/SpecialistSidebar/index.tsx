@@ -71,7 +71,7 @@ export default function SpecialistSidebar() {
   }, [isOpen]);
 
   const isActive = (path: string) => {
-    return pathname === path || pathname.startsWith(path);
+    return pathname === path || pathname.startsWith(`${path}/`);
   };
 
   const handleSignOut = async () => {

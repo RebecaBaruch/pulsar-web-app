@@ -87,6 +87,7 @@ export function useWeeklyAvailability() {
         i === dayIndex ? { ...day, ranges: [...day.ranges, newRange] } : day
       )
     );
+    return newRange;
   };
 
   // Remove uma faixa de horário

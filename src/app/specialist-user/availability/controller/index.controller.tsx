@@ -13,11 +13,19 @@ import {
   createAvailabilityBlock,
   deleteAvailabilityBlock,
   fetchAvailabilityBlocks,
+  fetchSpecialistCalendar,
   fetchWeeklyAvailabilities,
   patchAvailabilityDay,
   upsertAvailabilityRange,
   deleteAvailability,
+  SpecialistApiError,
 } from "../../services/specialistApi";
+import { buildAvailabilityBlockPayload } from "../../services/availabilityBlockMapper";
+import {
+  conflictsForTimeRangeOnWeekday,
+  conflictsInDateTimeRange,
+  conflictsOnWeekday,
+} from "../../services/availabilityConflicts";
 
 export default function AvailabilityController() {
   const router = useRouter();
@@ -32,6 +40,43 @@ export default function AvailabilityController() {
   const weeklyAvailability = useWeeklyAvailability();
   const specificBlocks = useSpecificBlocks();
   const saveTimerRef = useRef<number | null>(null);
+
+  const openConflictModal = (appointments: ConflictingAppointment[]) => {
+    setConflictingAppointments(appointments);
+    setIsConflictModalOpen(true);
+  };
+
+  const loadCalendarAppointments = async (referenceDate = new Date()) => {
+    return fetchSpecialistCalendar({
+      viewMode: "semana",
+      referenceDate,
+    });
+  };
+
+  const handleAvailabilityConflict = async (
+    error: unknown,
+    resolveConflicts: () => Promise<ConflictingAppointment[]>,
+  ) => {
+    if (!(error instanceof SpecialistApiError) || error.status !== 409) {
+      return false;
+    }
+
+    try {
+      const conflicts = await resolveConflicts();
+      if (conflicts.length > 0) {
+        openConflictModal(conflicts);
+      } else {
+        toast.error(
+          "Não foi possível concluir a alteração porque há sessões futuras no período.",
+        );
+      }
+    } catch {
+      toast.error(
+        "Há conflito com sessões agendadas. Revise sua agenda antes de continuar.",
+      );
+    }
+    return true;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -74,11 +119,17 @@ export default function AvailabilityController() {
       await patchAvailabilityDay(day.dayOfWeek, nextEnabled);
     } catch (error) {
       weeklyAvailability.toggleDay(index);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao atualizar disponibilidade do dia.",
-      );
+      const handled = await handleAvailabilityConflict(error, async () => {
+        const appointments = await loadCalendarAppointments();
+        return conflictsOnWeekday(appointments, day.dayOfWeek!);
+      });
+      if (!handled) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Erro ao atualizar disponibilidade do dia.",
+        );
+      }
     }
   };
 
@@ -107,13 +158,57 @@ export default function AvailabilityController() {
           end: nextEnd,
         });
       } catch (error) {
+        weeklyAvailability.updateTime(dayIndex, rangeId, field, range[field]);
+        const handled = await handleAvailabilityConflict(error, async () => {
+          const appointments = await loadCalendarAppointments();
+          return conflictsForTimeRangeOnWeekday(
+            appointments,
+            day.dayOfWeek!,
+            nextStart,
+            nextEnd,
+          );
+        });
+        if (!handled) {
+          toast.error(
+            error instanceof Error ? error.message : "Erro ao salvar horário.",
+          );
+        }
+      }
+    }, 700);
+  };
+
+  const handleAddRange = async (dayIndex: number) => {
+    const day = weeklyAvailability.weeklyDays[dayIndex];
+    const newRange = weeklyAvailability.addRange(dayIndex);
+    if (!day?.dayOfWeek || !newRange) return;
+
+    try {
+      await upsertAvailabilityRange({
+        dayOfWeek: day.dayOfWeek,
+        start: newRange.start,
+        end: newRange.end,
+      });
+      const week = await fetchWeeklyAvailabilities();
+      weeklyAvailability.setWeeklyDays(week);
+    } catch (error) {
+      weeklyAvailability.removeRange(dayIndex, newRange.id);
+      const handled = await handleAvailabilityConflict(error, async () => {
+        const appointments = await loadCalendarAppointments();
+        return conflictsForTimeRangeOnWeekday(
+          appointments,
+          day.dayOfWeek!,
+          newRange.start,
+          newRange.end,
+        );
+      });
+      if (!handled) {
         toast.error(
           error instanceof Error
             ? error.message
-            : "Erro ao salvar horário.",
+            : "Erro ao adicionar faixa de horário.",
         );
       }
-    }, 700);
+    }
   };
 
   const handleRemoveRange = async (dayIndex: number, rangeId: string) => {
@@ -126,11 +221,28 @@ export default function AvailabilityController() {
       try {
         await deleteAvailability(range.backendId);
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Erro ao remover faixa de horário.",
-        );
+        if (day) {
+          weeklyAvailability.setWeeklyDays((prev) =>
+            prev.map((item, idx) =>
+              idx === dayIndex
+                ? { ...item, ranges: [...item.ranges, range] }
+                : item,
+            ),
+          );
+        }
+        const handled = await handleAvailabilityConflict(error, async () => {
+          const appointments = await loadCalendarAppointments();
+          return day?.dayOfWeek
+            ? conflictsOnWeekday(appointments, day.dayOfWeek)
+            : [];
+        });
+        if (!handled) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Erro ao remover faixa de horário.",
+          );
+        }
       }
     }
   };
@@ -138,9 +250,11 @@ export default function AvailabilityController() {
   const handleAddBlockWithValidation = async () => {
     try {
       await createAvailabilityBlock({
-        type: specificBlocks.blockType,
+        blockType: specificBlocks.blockType,
         startDate: specificBlocks.startDate,
         endDate: specificBlocks.endDate || specificBlocks.startDate,
+        startTime: specificBlocks.startTime,
+        endTime: specificBlocks.endTime,
         reason: specificBlocks.reason,
       });
       const blocks = await fetchAvailabilityBlocks();
@@ -148,20 +262,43 @@ export default function AvailabilityController() {
       specificBlocks.setBlockType("");
       specificBlocks.setStartDate("");
       specificBlocks.setEndDate("");
+      specificBlocks.setStartTime("08:00");
+      specificBlocks.setEndTime("18:00");
       specificBlocks.setReason("");
       toast.success("Bloqueio criado.");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Erro ao criar bloqueio.",
-      );
+      const handled = await handleAvailabilityConflict(error, async () => {
+        const payload = buildAvailabilityBlockPayload({
+          blockType: specificBlocks.blockType,
+          startDate: specificBlocks.startDate,
+          endDate: specificBlocks.endDate || specificBlocks.startDate,
+          startTime: specificBlocks.startTime,
+          endTime: specificBlocks.endTime,
+        });
+        const appointments = await loadCalendarAppointments(
+          new Date(payload.startsAt),
+        );
+        return conflictsInDateTimeRange(
+          appointments,
+          new Date(payload.startsAt),
+          new Date(payload.endsAt),
+        );
+      });
+      if (!handled) {
+        toast.error(
+          error instanceof Error ? error.message : "Erro ao criar bloqueio.",
+        );
+      }
     }
   };
 
   const handleRemoveBlock = async (id: string) => {
+    const previous = specificBlocks.blockedList;
     specificBlocks.handleRemoveBlock(id);
     try {
       await deleteAvailabilityBlock(id);
     } catch (error) {
+      specificBlocks.setBlockedList(previous);
       toast.error(
         error instanceof Error ? error.message : "Erro ao remover bloqueio.",
       );
@@ -186,7 +323,7 @@ export default function AvailabilityController() {
       weeklyDays={weeklyAvailability.weeklyDays}
       onToggleDay={handleToggleDay}
       onToggleAccordion={weeklyAvailability.toggleAccordion}
-      onAddRange={weeklyAvailability.addRange}
+      onAddRange={handleAddRange}
       onRemoveRange={handleRemoveRange}
       onTimeChange={handleTimeChange}
       blockedList={specificBlocks.blockedList}
@@ -196,6 +333,10 @@ export default function AvailabilityController() {
       setStartDate={specificBlocks.setStartDate}
       endDate={specificBlocks.endDate}
       setEndDate={specificBlocks.setEndDate}
+      startTime={specificBlocks.startTime}
+      setStartTime={specificBlocks.setStartTime}
+      endTime={specificBlocks.endTime}
+      setEndTime={specificBlocks.setEndTime}
       reason={specificBlocks.reason}
       setReason={specificBlocks.setReason}
       onAddBlock={handleAddBlockWithValidation}

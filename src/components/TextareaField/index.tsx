@@ -17,6 +17,7 @@ interface TextareaFieldProps {
   required?: boolean;
   className?: string;
   enableRichText?: boolean; // Permite desativar a barra e o Enter inteligente se quiser em algum campo específico
+  disabled?: boolean;
 }
 
 const TextareaField: React.FC<TextareaFieldProps> = ({
@@ -29,6 +30,7 @@ const TextareaField: React.FC<TextareaFieldProps> = ({
   required,
   className = "",
   enableRichText = true,
+  disabled = false,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -140,7 +142,7 @@ const TextareaField: React.FC<TextareaFieldProps> = ({
       {/* Container pai: controla a borda azul suave quando algo dentro ganha foco */}
       <div className="border border-gray-200 focus-within:border-blue-500 rounded bg-blue-lightest overflow-hidden transition-colors">
         {/* Toolbar superior */}
-        {enableRichText && (
+        {enableRichText && !disabled && (
           <div className="flex items-center gap-1 px-3 py-1.5 border-b border-gray-200/80 bg-white/50">
             <button
               type="button"
@@ -187,6 +189,7 @@ const TextareaField: React.FC<TextareaFieldProps> = ({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
+            disabled={disabled}
             placeholder={placeholder}
             style={{ outline: "none" }} // Garante que nenhum CSS global ou do navegador aplique o outline azul
             className="w-full px-3 py-2 text-xs border-none outline-none focus:outline-none focus:ring-0 focus:border-none resize-none text-gray-800 placeholder-gray-400 bg-transparent shadow-none"

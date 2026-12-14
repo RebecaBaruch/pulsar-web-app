@@ -16,10 +16,16 @@ function isSpecialistSession(request: NextRequest): boolean {
   }
 }
 
-export default async function middleware(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === RoutesUrls.BASE_URL && isSpecialistSession(request)) {
+    return NextResponse.redirect(
+      new URL(RoutesUrls.SPECIALIST_HOME, request.url),
+    );
+  }
+
+  if (pathname === "/specialist-user") {
     return NextResponse.redirect(
       new URL(RoutesUrls.SPECIALIST_HOME, request.url),
     );
@@ -47,5 +53,5 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/specialist-user/:path*"],
+  matcher: ["/", "/specialist-user", "/specialist-user/:path*"],
 };

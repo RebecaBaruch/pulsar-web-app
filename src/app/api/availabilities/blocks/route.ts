@@ -34,11 +34,15 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const res = await backendFetch("/api/availabilities/blocks", {
+    const startsAt = body.startsAt ?? body.startDate;
+    const endsAt = body.endsAt ?? body.endDate;
+    const res = await backendFetch("/api/availabilities/blocks/", {
       method: "POST",
       body: JSON.stringify({
-        ...body,
         specialistId: body.specialistId ?? session.user.id,
+        startsAt,
+        endsAt,
+        reason: body.reason,
       }),
     });
 
