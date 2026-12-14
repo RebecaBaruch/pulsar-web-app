@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
 import { requireSpecialistSession } from "@/lib/api/server/requireSpecialistSession";
-import { mergeCpfFromUserIdentity } from "@/app/client-user/services/profileMapper";
+import { updateSessionUserProfile } from "@/lib/api/server/updateSessionUserProfile";
+import {
+  mergeCpfFromUserIdentity,
+  readBackendUserMeRecord,
+} from "@/app/client-user/services/profileMapper";
 import {
   mapSpecialistSettings,
   type BackendSpecialistProfile,
@@ -21,7 +25,9 @@ export async function GET() {
         { status: profileRes.status },
       );
     }
-    let profile = (await profileRes.json()) as BackendSpecialistProfile;
+    const profileJson: unknown = await profileRes.json();
+    const profileSource = readBackendUserMeRecord(profileJson);
+    let profile = (profileSource ?? profileJson ?? {}) as BackendSpecialistProfile;
 
     if (!profile.cpf?.trim()) {
       const userRes = await backendFetch(`/api/users/${session.user.id}`);
@@ -48,6 +54,28 @@ export async function GET() {
     console.error("GET specialist profile settings", error);
     return NextResponse.json(
       { error: "Erro ao carregar perfil" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  const session = await requireSpecialistSession();
+  if (!session) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
+  try {
+    const body: unknown = await req.json();
+    const result = await updateSessionUserProfile(session, body);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ user: result.user });
+  } catch (error) {
+    console.error("PATCH specialist profile settings", error);
+    return NextResponse.json(
+      { error: "Erro ao atualizar perfil" },
       { status: 500 },
     );
   }
