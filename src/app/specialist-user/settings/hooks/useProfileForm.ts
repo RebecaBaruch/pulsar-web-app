@@ -49,6 +49,8 @@ export const useProfileForm = (initialData: ProfileFormData) => {
         "../../services/specialistApi"
       );
       await saveSpecialistPersonalProfile(formData);
+      const { toast } = await import("sonner");
+      toast.success("Perfil atualizado com sucesso.");
     } catch (error) {
       console.error("Erro ao salvar perfil:", error);
       throw error;

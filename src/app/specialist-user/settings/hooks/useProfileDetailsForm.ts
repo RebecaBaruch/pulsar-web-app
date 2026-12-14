@@ -57,15 +57,6 @@ export const useProfileDetailsForm = (initialData: ProfileDetailsData) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const { toast } = await import("sonner");
-      toast.info(
-        "A API ainda não expõe atualização de apresentação/preço. Dados exibidos vêm do backend.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   return {
