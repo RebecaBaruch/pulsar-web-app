@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireClientSession } from "@/lib/api/server/requireClientSession";
+import { requireSession } from "@/lib/api/server/requireSession";
 import {
   NotificationsFetchError,
   fetchUnreadNotificationCountFromBackend,
 } from "@/lib/api/server/notifications";
 
 export async function GET() {
-  const session = await requireClientSession();
+  const session = await requireSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }

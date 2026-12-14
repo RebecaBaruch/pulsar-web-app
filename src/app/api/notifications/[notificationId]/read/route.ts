@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireClientSession } from "@/lib/api/server/requireClientSession";
+import { requireSession } from "@/lib/api/server/requireSession";
 import {
   NotificationsFetchError,
   markNotificationReadOnBackend,
@@ -10,7 +10,7 @@ type RouteContext = {
 };
 
 export async function PATCH(_request: Request, context: RouteContext) {
-  const session = await requireClientSession();
+  const session = await requireSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
