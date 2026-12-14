@@ -1,4 +1,5 @@
 import type { DayAvailability } from "../availability/types";
+import { mapBackendAvailabilityBlock } from "./availabilityBlockMapper";
 
 const DAY_ORDER = [
   "MONDAY",
@@ -128,29 +129,8 @@ export function mapBlocksResponse(data: unknown) {
 
   if (!Array.isArray(list)) return [];
 
-  const mapped: Array<{
-    id: string;
-    type: string;
-    startDate: string;
-    endDate: string;
-    startTime?: string;
-    endTime?: string;
-    reason: string;
-  }> = [];
-
-  for (const [index, raw] of list.entries()) {
-    if (!raw || typeof raw !== "object") continue;
-    const b = raw as Record<string, unknown>;
-    mapped.push({
-      id: String(b.id ?? index),
-      type: String(b.type ?? "Especifico"),
-      startDate: String(b.startDate ?? b.date ?? "").slice(0, 10),
-      endDate: String(b.endDate ?? b.startDate ?? b.date ?? "").slice(0, 10),
-      startTime: b.startTime ? normalizeTime(String(b.startTime)) : undefined,
-      endTime: b.endTime ? normalizeTime(String(b.endTime)) : undefined,
-      reason: String(b.reason ?? b.description ?? "Bloqueio"),
-    });
-  }
-
-  return mapped;
+  return list
+    .filter((raw): raw is Record<string, unknown> => Boolean(raw) && typeof raw === "object")
+    .map((block) => mapBackendAvailabilityBlock(block))
+    .filter((block) => Boolean(block.id));
 }
