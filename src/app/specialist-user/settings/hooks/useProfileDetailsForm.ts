@@ -67,6 +67,16 @@ export const useProfileDetailsForm = (
 
     setIsSubmitting(true);
     try {
+      const { validateSpecialistProfileDetailsLimits } = await import(
+        "../../services/specialistProfileLimits"
+      );
+      const limitError = validateSpecialistProfileDetailsLimits(formData);
+      if (limitError) {
+        const { toast } = await import("sonner");
+        toast.error(limitError);
+        return;
+      }
+
       const { saveSpecialistProfileDetails } = await import(
         "../../services/specialistApi"
       );
