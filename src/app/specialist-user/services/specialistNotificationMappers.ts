@@ -6,7 +6,9 @@ import type {
 export type SpecialistNotificationType =
   | "session_scheduled"
   | "session_rescheduled"
-  | "session_cancelled";
+  | "session_cancelled"
+  | "session_completion_requested"
+  | "session_review_requested";
 
 export type SpecialistNotificationItem = {
   id: string;
@@ -31,6 +33,10 @@ function mapNotificationType(
     case "SESSION_CANCELLED_BY_CLIENT":
     case "SESSION_CANCELLED_BY_SPECIALIST":
       return "session_cancelled";
+    case "SESSION_COMPLETION_REQUESTED":
+      return "session_completion_requested";
+    case "SESSION_REVIEW_REQUESTED":
+      return "session_review_requested";
     default:
       return null;
   }
