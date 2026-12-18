@@ -11,6 +11,7 @@ type LinkButtonProps = {
   text: string;
   color?: ColorOption;
   iconFirst?: boolean;
+  openInNewTab?: boolean;
 };
 
 export default function LinkButton({
@@ -20,6 +21,7 @@ export default function LinkButton({
   color = "blue",
   iconColor,
   iconFirst = false,
+  openInNewTab = false,
 }: LinkButtonProps) {
   const colorClass = `text-${color}`;
   const hoverClass = `hover:text-${color}-dark`;
@@ -28,6 +30,9 @@ export default function LinkButton({
   return (
     <a
       href={href}
+      {...(openInNewTab
+        ? { target: "_blank", rel: "noopener noreferrer" }
+        : {})}
       className={`flex flex-row items-center gap-2 text-xs hover:underline ${colorClass} ${hoverClass}`}
     >
       {iconFirst && icon && (

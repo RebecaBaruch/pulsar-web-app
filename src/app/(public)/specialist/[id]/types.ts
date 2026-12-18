@@ -17,10 +17,7 @@ export interface SpecialistDetails {
 
 export interface Review {
   id: string;
-  userName: string;
-  userAvatar: string;
   rating: number;
-  date: string;
   comment: string;
 }
 
@@ -36,6 +33,7 @@ export type BookingCardProps = {
   setSelectedTime: (time: string | null) => void;
   onMonthChange?: (date: Date) => void;
   availableDates?: string[];
+  datesLoading?: boolean;
   timeSlots?: string[];
   timeLoading?: boolean;
   isAuthenticated: boolean;

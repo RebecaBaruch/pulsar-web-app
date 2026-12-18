@@ -71,13 +71,16 @@ export default function SpecialistInfo({ specialist }: Props) {
         <p className="text-xs text-gray-700 leading-relaxed mb-3">
           {specialist.about}
         </p>
-        <LinkButton
-          href=""
-          iconFirst
-          icon={faYoutube}
-          iconColor="red"
-          text="Vídeo de apresentação"
-        />
+        {specialist.videoUrl ? (
+          <LinkButton
+            href={specialist.videoUrl}
+            iconFirst
+            icon={faYoutube}
+            iconColor="red"
+            text="Vídeo de apresentação"
+            openInNewTab
+          />
+        ) : null}
       </div>
 
       <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">

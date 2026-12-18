@@ -5,13 +5,19 @@ import { toast } from "sonner";
 import SpecialistDetailsView from "../view/index.view";
 import { useAuth } from "@/auth/useAuth";
 import { useParams, useRouter } from "next/navigation";
-import { reviewsMock } from "../mock/reviews";
+import type { Review } from "../types";
 import {
   fetchAvailabilityDates,
   fetchAvailabilityTimes,
   fetchSpecialistById,
+  fetchSpecialistReviews,
 } from "../../../services/publicSpecialistApi";
+import {
+  averageRatingFromReviews,
+  mapSpecialistReviewsResponse,
+} from "../../../services/specialistReviewMapper";
 import { useBooking } from "@/context/BookingContext";
+import { formatLocalDateYmd } from "@/utils/localDate";
 import type { SpecialistType } from "@/app/(public)/find-specialist/components/SpecialistCard/type";
 
 export default function SpecialistDetailsController() {
@@ -30,8 +36,11 @@ function SpecialistDetailsControllerInner() {
   const [selectedTime, setSelectedTime] = React.useState<string | null>(null);
   const [currentMonth, setCurrentMonth] = React.useState<Date>(new Date());
   const [availableDates, setAvailableDates] = React.useState<string[]>([]);
+  const [datesLoading, setDatesLoading] = React.useState(false);
+  const datesCacheRef = React.useRef(new Map<string, string[]>());
   const [timeSlots, setTimeSlots] = React.useState<string[]>([]);
   const [timeLoading, setTimeLoading] = React.useState(false);
+  const [reviews, setReviews] = React.useState<Review[]>([]);
   const { isAuthenticated } = useAuth();
   const [open, setOpen] = React.useState(false);
   const closeLoginModal = () => setOpen(false);
@@ -58,22 +67,124 @@ function SpecialistDetailsControllerInner() {
   }, [specialistId]);
 
   React.useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const data = await fetchSpecialistReviews(specialistId);
+        if (!cancelled) {
+          setReviews(mapSpecialistReviewsResponse(data));
+        }
+      } catch {
+        if (!cancelled) setReviews([]);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [specialistId]);
+
+  const monthKey = React.useCallback(
+    (year: number, monthIndex: number) =>
+      `${specialistId}:${year}-${monthIndex}`,
+    [specialistId],
+  );
+
+  const prefetchAvailabilityMonth = React.useCallback(
+  (anchorYear: number, anchorMonthIndex: number) => {
+    const anchor = new Date(anchorYear, anchorMonthIndex, 1);
+    const prefetch = async (offset: number) => {
+      const d = new Date(anchor.getFullYear(), anchor.getMonth() + offset, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const key = monthKey(y, m);
+      if (datesCacheRef.current.has(key)) return;
+      const dates = await fetchAvailabilityDates(specialistId, y, m);
+      datesCacheRef.current.set(key, dates);
+    };
+    void prefetch(1);
+    void prefetch(-1);
+  },
+  [monthKey, specialistId],
+);
+
+  React.useEffect(() => {
     if (!specialist) return;
+
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
-    fetchAvailabilityDates(specialistId, year, month).then(setAvailableDates);
-  }, [currentMonth, specialist, specialistId]);
+    const key = monthKey(year, month);
+
+    const cached = datesCacheRef.current.get(key);
+    if (cached) {
+      setAvailableDates(cached);
+      setDatesLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setDatesLoading(true);
+    setAvailableDates([]);
+
+    fetchAvailabilityDates(specialistId, year, month)
+      .then((dates) => {
+        if (cancelled) return;
+        datesCacheRef.current.set(key, dates);
+        setAvailableDates(dates);
+        setDatesLoading(false);
+        prefetchAvailabilityMonth(year, month);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailableDates([]);
+          setDatesLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentMonth, specialist, specialistId, monthKey, prefetchAvailabilityMonth]);
+
+  const handleSelectDate = React.useCallback((date: Date | null) => {
+    setSelectedTime(null);
+    if (date) {
+      setTimeSlots([]);
+      setTimeLoading(true);
+    } else {
+      setTimeSlots([]);
+      setTimeLoading(false);
+    }
+    setSelectedDate(date);
+  }, []);
 
   React.useEffect(() => {
     if (!selectedDate || !specialist) {
       setTimeSlots([]);
+      setTimeLoading(false);
       return;
     }
-    const iso = selectedDate.toISOString().slice(0, 10);
+
+    let cancelled = false;
+    const iso = formatLocalDateYmd(selectedDate);
     setTimeLoading(true);
+    setTimeSlots([]);
+
     fetchAvailabilityTimes(specialistId, iso)
-      .then(setTimeSlots)
-      .finally(() => setTimeLoading(false));
+      .then((slots) => {
+        if (!cancelled) setTimeSlots(slots);
+      })
+      .catch(() => {
+        if (!cancelled) setTimeSlots([]);
+      })
+      .finally(() => {
+        if (!cancelled) setTimeLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDate, specialist, specialistId]);
 
   const { setBooking } = useBooking();
@@ -89,7 +200,7 @@ function SpecialistDetailsControllerInner() {
         specialistName: specialist.name,
         specialistRole: specialist.role,
         specialistPhotoUrl: specialist.imgSrc,
-        appointmentDate: selectedDate.toISOString().slice(0, 10),
+        appointmentDate: formatLocalDateYmd(selectedDate),
         appointmentTime: selectedTime,
         timeZone: "São Paulo, Brasil",
       });
@@ -103,23 +214,29 @@ function SpecialistDetailsControllerInner() {
     return <div>Especialista não encontrado</div>;
   }
 
+  const specialistForView =
+    specialist && reviews.length > 0
+      ? { ...specialist, rating: averageRatingFromReviews(reviews) }
+      : specialist;
+
   return (
     <SpecialistDetailsView
       loading={loading}
-      specialist={specialist}
+      specialist={specialistForView}
       bookingCard={{
         selectedDate,
-        setSelectedDate,
+        setSelectedDate: handleSelectDate,
         selectedTime,
         setSelectedTime,
         availableDates,
+        datesLoading,
         onMonthChange: setCurrentMonth,
         timeSlots,
         timeLoading,
         isAuthenticated,
         onSchedule: handleSchedule,
       }}
-      reviews={reviewsMock}
+      reviews={reviews}
       showLoginModal={open}
       onCloseLoginModal={closeLoginModal}
     />

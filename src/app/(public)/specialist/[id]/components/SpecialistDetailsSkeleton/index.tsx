@@ -7,10 +7,10 @@ export default function SpecialistDetailsSkeleton() {
       <div className="flex flex-col gap-12 w-full max-w-[1000px] mx-auto">
 
         {/* Top section */}
-        <div className="w-full flex flex-col md:flex-row gap-16">
+        <div className="w-full flex flex-col md:flex-row gap-8 md:gap-10">
 
           {/* Left column – SpecialistInfo */}
-          <div className="md:flex-3/5 flex flex-col gap-6">
+          <div className="w-full min-w-0 md:flex-2/5 lg:max-w-[380px] flex flex-col gap-6">
             <div className="flex gap-4 items-start">
               <Skeleton className="w-20 h-20 rounded-md" />
               <div className="flex flex-col gap-2 flex-1">
@@ -37,7 +37,7 @@ export default function SpecialistDetailsSkeleton() {
           </div>
 
           {/* Right column – BookingCard */}
-          <div className="md:flex-2/5 w-full bg-white rounded-md md:p-4 flex flex-col gap-6">
+          <div className="min-w-0 md:flex-3/5 w-full bg-white rounded-md md:p-4 flex flex-col gap-4">
             <Skeleton className="h-4 w-1/2" />
 
             <div className="flex gap-6">

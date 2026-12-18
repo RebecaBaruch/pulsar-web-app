@@ -1,6 +1,8 @@
 "use client";
 import React from "react";
 import SelectDateTapume from "./SelectDateTapume";
+import TimeSlotsSkeleton from "./TimeSlotsSkeleton";
+import NoAvailableTimeSlots from "./NoAvailableTimeSlots";
 
 interface TimeSlotSelectorProps {
   selectedDate: Date | null;
@@ -26,11 +28,11 @@ export default function TimeSlotSelector({
   return (
     <div className="bg-white rounded-lg">
       {loading ? (
-        <p className="text-gray-500">Carregando horários...</p>
+        <TimeSlotsSkeleton />
       ) : timeSlots.length === 0 ? (
-        <p className="text-gray-500">Nenhum horário disponível nesta data.</p>
+        <NoAvailableTimeSlots />
       ) : (
-        <div className="w-full grid grid-cols-4 md:grid-cols-2 gap-3">
+        <div className="w-full grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 gap-2">
           {timeSlots.map((t) => (
             <button
               key={t}

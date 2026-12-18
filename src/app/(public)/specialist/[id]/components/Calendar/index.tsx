@@ -1,15 +1,21 @@
 "use client";
 import React from "react";
+import { formatLocalDateYmd } from "@/utils/localDate";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronLeft,
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
+import {
+  CalendarDatesLoadingBadge,
+  CalendarDaysSkeleton,
+} from "./CalendarDatesLoading";
 
 interface CalendarProps {
   selectedDate: Date | null;
   onSelectDate: (date: Date) => void;
   availableDates?: string[]; // ISO dates from backend (YYYY-MM-DD)
+  datesLoading?: boolean;
   onMonthChange?: (date: Date) => void; // notify controller to refetch availability
 }
 
@@ -17,6 +23,7 @@ export default function Calendar({
   selectedDate,
   onSelectDate,
   availableDates = [],
+  datesLoading = false,
   onMonthChange,
 }: CalendarProps) {
   const [currentMonth, setCurrentMonth] = React.useState(new Date());
@@ -64,12 +71,17 @@ export default function Calendar({
     onMonthChange?.(next);
   };
 
+  const totalDays = daysInMonth(currentMonth);
+  const firstDay = firstDayOfMonth(currentMonth);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const isViewingCurrentMonth =
+    currentMonth.getFullYear() === today.getFullYear() &&
+    currentMonth.getMonth() === today.getMonth();
+  const todayDayOfMonth = isViewingCurrentMonth ? today.getDate() : null;
+
   const renderCalendarDays = () => {
     const days = [];
-    const totalDays = daysInMonth(currentMonth);
-    const firstDay = firstDayOfMonth(currentMonth);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
 
     // Empty cells for days before the first day of the month
     for (let i = 0; i < firstDay; i++) {
@@ -97,7 +109,7 @@ export default function Calendar({
             selectedDate.getDate()
           ).getTime();
       const isPast = date < today;
-      const iso = date.toISOString().slice(0, 10);
+      const iso = formatLocalDateYmd(date);
       const isAvailable = availableDates.includes(iso);
       const isDisabled = isPast || !isAvailable;
 
@@ -140,11 +152,14 @@ export default function Calendar({
   };
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 md:w-fit md:min-w-[18rem]">
+    <div className="flex w-full min-w-0 max-w-[17.5rem] flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 md:mx-auto lg:mx-0">
       <div className="flex w-full items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-gray-darkest">
-          {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-        </h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h3 className="text-xs font-semibold text-gray-darkest">
+            {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+          </h3>
+          {datesLoading ? <CalendarDatesLoadingBadge /> : null}
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -166,7 +181,10 @@ export default function Calendar({
         </div>
       </div>
 
-      <div className="grid w-full grid-cols-7 gap-x-0.5 gap-y-1 sm:gap-1">
+      <div
+        className="grid w-full grid-cols-7 gap-x-0.5 gap-y-1 sm:gap-1"
+        aria-busy={datesLoading}
+      >
         {dayNames.map((day) => (
           <div
             key={day}
@@ -175,7 +193,15 @@ export default function Calendar({
             {day}
           </div>
         ))}
-        {renderCalendarDays()}
+        {datesLoading ? (
+          <CalendarDaysSkeleton
+            leadingEmptyCells={firstDay}
+            daysInMonth={totalDays}
+            todayDayOfMonth={todayDayOfMonth}
+          />
+        ) : (
+          renderCalendarDays()
+        )}
       </div>
     </div>
   );

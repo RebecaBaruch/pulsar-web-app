@@ -12,6 +12,7 @@ export default function BookingCard({
   setSelectedTime,
   onMonthChange,
   availableDates,
+  datesLoading,
   timeSlots,
   timeLoading,
   isAuthenticated,
@@ -35,13 +36,14 @@ export default function BookingCard({
   return (
     <>
       <h3 className="font-semibold">Agende sua consulta</h3>
-      <div className="flex flex-col md:flex-row gap-6">
-        <div className="flex-4/7 w-full flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col md:flex-row gap-4 md:gap-5">
+        <div className="min-w-0 flex-4/7 w-full flex flex-col gap-3">
           {calendarReady ? (
             <Calendar
               selectedDate={selectedDate}
               onSelectDate={(d) => setSelectedDate(d)}
               availableDates={availableDates}
+              datesLoading={datesLoading}
               onMonthChange={onMonthChange}
             />
           ) : (
@@ -49,7 +51,7 @@ export default function BookingCard({
           )}
         </div>
 
-        <div className="flex-3/7 w-full flex flex-col gap-4">
+        <div className="min-w-0 flex-3/7 w-full flex flex-col gap-3">
           <p className="text-xs text-gray-500">Horários disponíveis</p>
           {timeslotReady ? (
             <TimeSlotSelector
@@ -65,7 +67,7 @@ export default function BookingCard({
         </div>
       </div>
 
-      <div className="pt-6 border-t border-gray-light">
+      <div className="pt-4 border-t border-gray-light">
         <PrimaryButton
           text={isAuthenticated ? "Agendar" : "Fazer login"}
           onClick={onSchedule}

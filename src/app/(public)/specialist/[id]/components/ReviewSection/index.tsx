@@ -70,14 +70,7 @@ export default function ReviewSection({ reviews }: ReviewSectionProps) {
   };
 
   if (reviews.length === 0) {
-    return (
-      <>
-        <h2 className="mb-4 text-lg font-bold">Avaliações</h2>
-        <p className="text-sm text-gray-500">
-          Este especialista ainda não possui avaliações publicadas.
-        </p>
-      </>
-    );
+    return null;
   }
 
   return (
