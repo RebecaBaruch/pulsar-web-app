@@ -11,6 +11,7 @@ import {
 } from "@/app/client-user/services/profileMapper";
 import type { BackendClientProfile } from "@/types/backend";
 import { updateSessionUserProfile } from "@/lib/api/server/updateSessionUserProfile";
+import { fetchSpecialistAvatarUrl } from "@/lib/api/server/specialistAvatar";
 
 async function fetchBackendProfile(
   userId: string,
@@ -39,7 +40,13 @@ export async function GET() {
 
   try {
     const profile = await fetchBackendProfile(session.user.id);
-    const user = profileToLocalUser(session.user, profile);
+    let user = profileToLocalUser(session.user, profile);
+    if (session.user.role === "SPECIALIST") {
+      const avatarUrl = await fetchSpecialistAvatarUrl(session.user);
+      if (avatarUrl) {
+        user = { ...user, avatarUrl };
+      }
+    }
     return NextResponse.json({ user });
   } catch (error) {
     console.error("GET /api/me", error);
