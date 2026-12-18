@@ -1,4 +1,5 @@
 import type { DayAvailability } from "../availability/types";
+import { sortTimeRangesByStart } from "../availability/timeRangeValidation";
 import { mapBackendAvailabilityBlock } from "./availabilityBlockMapper";
 
 const DAY_ORDER = [
@@ -99,7 +100,7 @@ export function mapAvailabilitiesToWeek(
       dayOfWeek: dayKey,
       enabled,
       isOpen: index === 0 && enabled,
-      ranges:
+      ranges: sortTimeRangesByStart(
         entries.length > 0
           ? entries.map((entry, idx) => ({
               id: entry.id ?? `${dayKey}-${idx}`,
@@ -114,6 +115,7 @@ export function mapAvailabilitiesToWeek(
                 end: "17:00",
               },
             ],
+      ),
     };
   });
 }
