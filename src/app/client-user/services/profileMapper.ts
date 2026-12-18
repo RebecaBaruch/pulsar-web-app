@@ -235,17 +235,17 @@ export function localUserToUpdatePayload(
     if (form.phoneCountryCode !== undefined) {
       const localDigits = form.phone.replace(/\D/g, "");
       if (/^\d{10,11}$/.test(localDigits)) {
-        payload.telephone = combinePhoneStorage(
+        payload.phone = combinePhoneStorage(
           form.phoneCountryCode,
           form.phone,
         );
       }
     } else if (isPhoneIntlBrComplete(form.phone)) {
-      payload.telephone = phoneIntlBrToStorage(form.phone);
+      payload.phone = phoneIntlBrToStorage(form.phone);
     }
   }
   if (form.birthDate?.trim()) {
-    payload.birthday = form.birthDate.trim().slice(0, 10);
+    payload.dateOfBirth = form.birthDate.trim().slice(0, 10);
   }
 
   const hasAddressValue =
@@ -270,11 +270,11 @@ export function localUserToUpdatePayload(
       : undefined;
 
   if (hasAddressValue && addressValid) {
-    payload.addressResponse = {
+    payload.address = {
       street: form.street?.trim() ?? "",
       city: form.city?.trim() ?? "",
       state: form.uf?.trim().toUpperCase() ?? "",
-      zipcode: zipcode ?? "",
+      zipCode: zipcode ?? "",
       neighbourhood: form.neighborhood?.trim() ?? "",
     };
   }
@@ -317,10 +317,13 @@ export function isBackendClientProfilePatch(
   if (!body || typeof body !== "object") return false;
   const record = body as Record<string, unknown>;
   return (
-    !("phone" in record) &&
+    !("phoneCountryCode" in record) &&
     !("cep" in record) &&
     !("emergencyPhone" in record) &&
-    !("emergencyRelation" in record)
+    !("emergencyRelation" in record) &&
+    !("birthDate" in record) &&
+    !("specialties" in record) &&
+    !("summary" in record)
   );
 }
 
@@ -328,14 +331,14 @@ export function isBackendClientProfilePatch(
 export function backendPatchToLocalUser(
   patch: BackendClientProfilePatch,
 ): LocalUser {
-  const address = patch.addressResponse;
+  const address = patch.address;
+  const zip = address?.zipCode ?? (address as { zipcode?: string } | undefined)?.zipcode;
   return {
     name: patch.name,
     email: patch.email,
-    cpf: patch.cpf,
-    phone: patch.telephone,
-    birthDate: patch.birthday,
-    cep: address?.zipcode,
+    phone: patch.phone,
+    birthDate: patch.dateOfBirth,
+    cep: zip,
     street: address?.street,
     neighborhood: address?.neighbourhood,
     city: address?.city,

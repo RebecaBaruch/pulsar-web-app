@@ -12,6 +12,7 @@ export default function SettingsController() {
     profileDetailsData,
     loading,
     onProfileSaved,
+    onDetailsSaved,
   } = useSettingsController();
 
   if (loading) {
@@ -27,6 +28,7 @@ export default function SettingsController() {
       profileData={profileData}
       profileDetailsData={profileDetailsData}
       onProfileSaved={onProfileSaved}
+      onDetailsSaved={onDetailsSaved}
     />
   );
 }

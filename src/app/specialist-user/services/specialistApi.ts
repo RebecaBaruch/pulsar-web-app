@@ -281,6 +281,17 @@ export async function fetchSpecialistSettings(): Promise<SpecialistSettingsPaylo
 
 type MeResponse = { user?: import("@/app/client-user/profile/profile-types").LocalUser };
 
+export async function saveSpecialistProfileDetails(
+  details: ProfileDetailsData,
+): Promise<void> {
+  const res = await fetch("/api/specialists/me/profile", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
 export async function saveSpecialistPersonalProfile(
   profile: ProfileFormData,
 ): Promise<NonNullable<MeResponse["user"]>> {

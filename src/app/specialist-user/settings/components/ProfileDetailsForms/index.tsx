@@ -12,6 +12,7 @@ import InputField from "@/components/InputField";
 import TextareaField from "@/components/TextareaField";
 import SelectInput from "@/components/SelectInput";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
+import SecondaryButton from "@/components/Buttons/SecondaryButton";
 import {
   useProfileDetailsForm,
   ProfileDetailsData,
@@ -23,6 +24,7 @@ import {
 
 interface ProfileDetailsFormProps {
   initialData: ProfileDetailsData;
+  onDetailsSaved?: (data: ProfileDetailsData) => void;
 }
 
 const ROLE_OPTIONS = [
@@ -36,16 +38,20 @@ const ROLE_OPTIONS = [
 
 export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
   initialData,
+  onDetailsSaved,
 }) => {
   const {
     formData,
     newSpecialty,
+    isDirty,
+    isSubmitting,
     setNewSpecialty,
     handleChange,
     handleAddSpecialty,
     handleRemoveSpecialty,
+    handleReset,
     handleSubmit,
-  } = useProfileDetailsForm(initialData);
+  } = useProfileDetailsForm(initialData, { onDetailsSaved });
 
   // manipulates the role change and reformats the professional code if necessary
   const handleRoleChange = (newRole: string) => {
@@ -79,12 +85,8 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
           Detalhes do perfil de atendimento
         </h2>
         <p className="text-xs text-gray-500">
-          As informações abaixo são exibidas para seus pacientes (dados vindos
-          do backend).
-        </p>
-        <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
-          A API pública ainda não oferece atualização deste perfil profissional;
-          para alterar apresentação, preço ou registro, utilize o suporte Pulsar.
+          As informações abaixo são exibidas para seus pacientes. O código
+          profissional é definido pelo cadastro e não pode ser alterado aqui.
         </p>
       </div>
 
@@ -110,7 +112,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
             value={formData.role}
             placeholder="Selecione a atuação"
             onChange={(val) => handleRoleChange(val as string)}
-            isDisabled
           />
 
           {/* code input */}
@@ -127,7 +128,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
             placeholder="R$ 00,00"
             value={formData.price}
             onChange={(val) => handleChange("price", val)}
-            isDisabled
           />
         </div>
 
@@ -137,7 +137,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
           maxLength={500}
           value={formData.summary}
           onChange={(val) => handleChange("summary", val)}
-          disabled
         />
 
         {/* Video with link icon */}
@@ -154,8 +153,7 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
               placeholder="https://www.youtube.com/watch?v=..."
               value={formData.videoUrl}
               onChange={(e) => handleChange("videoUrl", e.target.value)}
-              disabled
-              className="w-full pl-8 p-3 text-xs text-blue-600 underline border border-gray-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 bg-blue-lightest opacity-80"
+              className="w-full pl-8 p-3 text-xs text-blue-600 underline border border-gray-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 bg-blue-lightest"
             />
           </div>
         </div>
@@ -180,7 +178,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
           placeholder="Ex.: TCC"
           value={formData.approach}
           onChange={(val) => handleChange("approach", val)}
-          isDisabled
         />
 
         {/* Add specialties */}
@@ -194,7 +191,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
               placeholder="Ex.: Ansiedade"
               value={newSpecialty}
               onChange={(e) => setNewSpecialty(e.target.value)}
-              disabled
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -208,7 +204,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
                 text="Adicionar"
                 icon={faPlus}
                 onClick={handleAddSpecialty}
-                isDisabled
               />
             </div>
           </div>
@@ -224,8 +219,7 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveSpecialty(spec)}
-                  className="cursor-not-allowed opacity-60"
-                  disabled
+                  className="text-blue-700 hover:text-blue-900"
                 >
                   <FontAwesomeIcon icon={faXmark} className="text-[11px]" />
                 </button>
@@ -241,7 +235,6 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
           rows={3}
           value={formData.education}
           onChange={(val) => handleChange("education", val)}
-          disabled
         />
 
         <TextareaField
@@ -251,9 +244,29 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
           rows={5}
           value={formData.detailedDescription}
           onChange={(val) => handleChange("detailedDescription", val)}
-          disabled
         />
       </div>
+
+      {isDirty && (
+        <div className="fixed bottom-0 right-0 left-0 lg:left-52 z-30 border-t border-gray-200 p-4 lg:px-12 shadow-[0_-4px_16px_rgba(0,0,0,0.03)] bg-white flex items-center justify-end gap-3 transition-all">
+          <div className="flex flex-col md:flex-row w-full lg:w-fit gap-2 md:gap-4 items-center lg:justify-end">
+            <div className="w-full lg:w-fit order-1 md:order-2">
+              <PrimaryButton
+                type="submit"
+                text={isSubmitting ? "Salvando..." : "Salvar alterações"}
+                isDisabled={isSubmitting}
+              />
+            </div>
+            <div className="w-full lg:w-fit order-2 md:order-1">
+              <SecondaryButton
+                type="button"
+                text="Cancelar"
+                onClick={handleReset}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 };

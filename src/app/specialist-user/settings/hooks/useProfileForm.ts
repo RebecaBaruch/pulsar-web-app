@@ -144,9 +144,6 @@ export const useProfileForm = (
       try {
         const refreshed = await fetchSpecialistSettings();
         next = refreshed.profile;
-        if (attempted.birthDate?.trim() && !next.birthDate?.trim()) {
-          next = { ...next, birthDate: attempted.birthDate };
-        }
       } catch {
         // Mantém o formulário; comparação pode falhar se o GET não refletir o PATCH.
       }
@@ -156,9 +153,7 @@ export const useProfileForm = (
       setShouldValidate(false);
       options?.onProfileSaved?.(next);
       const { toast } = await import("sonner");
-      const matches = profileFormMatchesAttempt(next, attempted, {
-        ignoreBirthDate: true,
-      });
+      const matches = profileFormMatchesAttempt(next, attempted);
       if (matches) {
         toast.success("Perfil atualizado com sucesso.");
       } else {
