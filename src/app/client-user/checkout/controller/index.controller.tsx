@@ -4,6 +4,7 @@ import React from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import CheckoutView from "../view/index.view";
+import CheckoutSkeleton from "../components/CheckoutSkeleton";
 import { PaymentMethod } from "../components/PaymentOptions";
 import { useBooking } from "@/context/BookingContext";
 import { buildSessionWindow } from "@/utils/sessionSchedule";
@@ -129,9 +130,7 @@ function CheckoutControllerInner() {
   }
 
   if (specialistLoading) {
-    return (
-      <div className="p-8 text-center text-gray-dark">Carregando checkout…</div>
-    );
+    return <CheckoutSkeleton appointmentDetails={appointmentDetails} />;
   }
 
   return (
