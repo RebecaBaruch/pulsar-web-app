@@ -1,6 +1,10 @@
 import { AuthUser } from "@/auth/authTypes";
 import { specialistTypeLabel } from "@/utils/specialistTypeLabel";
-import type { BackendSpecialistDetails } from "@/types/backend";
+import type {
+  BackendSpecialistDetails,
+  BackendUpdateUserProfileRequest,
+  SpecialistType,
+} from "@/types/backend";
 import type { LocalUser } from "@/app/client-user/profile/profile-types";
 import {
   DEFAULT_PHONE_COUNTRY_CODE,
@@ -24,6 +28,11 @@ export type BackendSpecialistProfile = {
   education?: string[];
   clinicalSpecialties?: string[];
   therapeuticApproaches?: string[];
+  sessionPrice?: number | { value?: number };
+  about?: string;
+  personalDescription?: string;
+  presentationVideoUrl?: string;
+  base64Image?: string;
   addressResponse?: {
     street?: string;
     city?: string;
@@ -57,6 +66,74 @@ function readBirthday(profile: BackendSpecialistProfile): string {
   return raw ? raw.slice(0, 10) : "";
 }
 
+const ROLE_LABEL_BY_TYPE: Record<SpecialistType, string> = {
+  PSICOLOGO: "Psicólogo Clínico",
+  PSIQUIATRA: "Psiquiatra",
+  TERAPEUTA: "Terapeuta",
+  EDUCADOR_FISICO: "Educador físico",
+  NUTRICIONISTA: "Nutricionista",
+  ASSESSOR_FINANCEIRO: "Assessor Financeiro",
+};
+
+const ROLE_TYPE_BY_LABEL: Record<string, SpecialistType> = {
+  "Psicólogo Clínico": "PSICOLOGO",
+  Psicólogo: "PSICOLOGO",
+  Psiquiatra: "PSIQUIATRA",
+  Terapeuta: "TERAPEUTA",
+  "Educador físico": "EDUCADOR_FISICO",
+  Nutricionista: "NUTRICIONISTA",
+  "Assessor Financeiro": "ASSESSOR_FINANCEIRO",
+};
+
+function readSessionPrice(profile: BackendSpecialistProfile): number | undefined {
+  const raw = profile.sessionPrice;
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (raw && typeof raw === "object" && typeof raw.value === "number") {
+    return raw.value;
+  }
+  return undefined;
+}
+
+function formatSessionPriceBrl(value: number | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "R$ —";
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(value);
+}
+
+function parsePriceInputToNumber(price: string): number | undefined {
+  const trimmed = price.trim();
+  if (!trimmed || trimmed === "R$ —") return undefined;
+  const normalized = trimmed
+    .replace(/[^\d,.-]/g, "")
+    .replace(/\./g, "")
+    .replace(",", ".");
+  const value = Number.parseFloat(normalized);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function specialistRoleLabel(type?: string | null): string {
+  if (!type) return "";
+  const fromMap = ROLE_LABEL_BY_TYPE[type as SpecialistType];
+  if (fromMap) return fromMap;
+  return specialistTypeLabel(type);
+}
+
+function splitApproaches(approach: string): string[] {
+  return approach
+    .split(/[,;\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function splitEducationLines(education: string): string[] {
+  return education
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 function resolveAvatarUrl(
   sessionUser: AuthUser,
   profile: BackendSpecialistProfile,
@@ -77,7 +154,6 @@ function resolveAvatarUrl(
 }
 
 type ProfileCompareOptions = {
-  /** `GET /api/users/me` do especialista ainda não devolve data de nascimento. */
   ignoreBirthDate?: boolean;
 };
 
@@ -152,15 +228,10 @@ export function mapSpecialistSettings(
   const address = profile.addressResponse;
   const presentation =
     profile.presentation ?? details.presentation ?? {};
-  const priceValue = details.price;
-
-  const price =
-    typeof priceValue === "number"
-      ? new Intl.NumberFormat("pt-BR", {
-          style: "currency",
-          currency: "BRL",
-        }).format(priceValue)
-      : "R$ —";
+  const priceValue =
+    readSessionPrice(profile) ??
+    (typeof details.price === "number" ? details.price : undefined);
+  const price = formatSessionPriceBrl(priceValue);
 
   const profileRecord = profile as unknown as Record<string, unknown>;
   const phoneRaw = readString(profileRecord, "telephone", "phone", "phoneNumber");
@@ -197,18 +268,92 @@ export function mapSpecialistSettings(
       uf: address?.state ?? "",
     },
     details: {
-      role: specialistTypeLabel(
-        (profile.specialistType ??
-          details.specialistType) as string | undefined,
+      role: specialistRoleLabel(
+        profile.specialistType ?? details.specialistType,
       ),
       code: String(details.registrationNumber ?? ""),
       price,
-      summary: String(presentation.about ?? ""),
-      videoUrl: String(presentation.presentationVideoUrl ?? ""),
+      summary: String(
+        profile.about ?? presentation.about ?? "",
+      ),
+      videoUrl: String(
+        profile.presentationVideoUrl ??
+          presentation.presentationVideoUrl ??
+          "",
+      ),
       approach: approaches.join(", "),
       specialties,
       education: educationItems.join("\n"),
-      detailedDescription: String(presentation.personalDescription ?? ""),
+      detailedDescription: String(
+        profile.personalDescription ?? presentation.personalDescription ?? "",
+      ),
     },
   };
+}
+
+function normalizeProfileDetailsCompare(data: ProfileDetailsData) {
+  return {
+    role: data.role.trim(),
+    price: parsePriceInputToNumber(data.price) ?? null,
+    summary: data.summary.trim(),
+    videoUrl: data.videoUrl.trim(),
+    approach: data.approach.trim(),
+    specialties: [...data.specialties].map((s) => s.trim()).filter(Boolean).sort(),
+    education: splitEducationLines(data.education).join("\n"),
+    detailedDescription: data.detailedDescription.trim(),
+  };
+}
+
+export function profileDetailsMatchesAttempt(
+  fromServer: ProfileDetailsData,
+  attempted: ProfileDetailsData,
+): boolean {
+  return (
+    JSON.stringify(normalizeProfileDetailsCompare(fromServer)) ===
+    JSON.stringify(normalizeProfileDetailsCompare(attempted))
+  );
+}
+
+export function profileDetailsToUpdatePayload(
+  details: ProfileDetailsData,
+): BackendUpdateUserProfileRequest {
+  const payload: BackendUpdateUserProfileRequest = {};
+
+  const specialistType = ROLE_TYPE_BY_LABEL[details.role.trim()];
+  if (specialistType) {
+    payload.specialistType = specialistType;
+  }
+
+  const sessionPrice = parsePriceInputToNumber(details.price);
+  if (sessionPrice != null) {
+    payload.sessionPrice = sessionPrice;
+  }
+
+  const about = details.summary.trim();
+  if (about) payload.about = about;
+
+  const personalDescription = details.detailedDescription.trim();
+  if (personalDescription) payload.personalDescription = personalDescription;
+
+  const presentationVideoUrl = details.videoUrl.trim();
+  if (presentationVideoUrl) {
+    payload.presentationVideoUrl = presentationVideoUrl;
+  }
+
+  const education = splitEducationLines(details.education);
+  if (education.length > 0) payload.education = education;
+
+  const clinicalSpecialties = details.specialties
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (clinicalSpecialties.length > 0) {
+    payload.clinicalSpecialties = clinicalSpecialties;
+  }
+
+  const therapeuticApproaches = splitApproaches(details.approach);
+  if (therapeuticApproaches.length > 0) {
+    payload.therapeuticApproaches = therapeuticApproaches;
+  }
+
+  return payload;
 }

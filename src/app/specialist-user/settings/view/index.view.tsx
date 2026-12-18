@@ -14,6 +14,7 @@ interface SettingsViewProps {
   profileData: ProfileFormData;
   profileDetailsData: ProfileDetailsData;
   onProfileSaved?: (data: ProfileFormData) => void;
+  onDetailsSaved?: (data: ProfileDetailsData) => void;
 }
 
 export default function SettingsView({
@@ -22,6 +23,7 @@ export default function SettingsView({
   profileData,
   profileDetailsData,
   onProfileSaved,
+  onDetailsSaved,
 }: SettingsViewProps) {
   return (
     <div className="flex flex-col gap-4 md:gap-6 w-full max-w-6xl mx-auto">
@@ -54,7 +56,10 @@ export default function SettingsView({
           )}
 
           {activeTab === "details" && (
-            <ProfileDetailsForm initialData={profileDetailsData} />
+            <ProfileDetailsForm
+              initialData={profileDetailsData}
+              onDetailsSaved={onDetailsSaved}
+            />
           )}
 
           {activeTab === "password" && (

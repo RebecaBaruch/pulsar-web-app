@@ -1,4 +1,5 @@
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React from "react";
 
@@ -14,6 +15,7 @@ type PrimaryButtonProps = {
   color?: ColorOption;
   size?: "default" | "compact";
   fullWidth?: boolean;
+  isLoading?: boolean;
 };
 
 const colorStyles: Record<ColorOption, string> = {
@@ -70,13 +72,17 @@ const PrimaryButton = ({
   color = "blue",
   size = "default",
   fullWidth = true,
+  isLoading = false,
 }: PrimaryButtonProps) => {
+  const disabled = Boolean(isDisabled || isLoading);
+
   return (
     <button
       type={type}
       onClick={onClick}
-      disabled={isDisabled}
-      aria-disabled={isDisabled}
+      disabled={disabled}
+      aria-disabled={disabled}
+      aria-busy={isLoading}
       className={`
         ${fullWidth ? "w-full" : "w-auto"}
         flex
@@ -99,7 +105,11 @@ const PrimaryButton = ({
         ${colorStyles[color]}
       `}
     >
-      {icon && <FontAwesomeIcon icon={icon} />}
+      {isLoading ? (
+        <FontAwesomeIcon icon={faSpinner} spin className="motion-reduce:animate-none" />
+      ) : (
+        icon && <FontAwesomeIcon icon={icon} />
+      )}
       {text}
       {rightIcon && <FontAwesomeIcon icon={rightIcon} />}
     </button>

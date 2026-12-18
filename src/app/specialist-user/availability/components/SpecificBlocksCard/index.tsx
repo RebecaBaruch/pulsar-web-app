@@ -19,6 +19,8 @@ interface SpecificBlocksCardProps {
   setReason: (value: string) => void;
   onAddBlock: () => void;
   onRemoveBlock: (id: string) => void;
+  isCreatingBlock: boolean;
+  removingBlockId: string | null;
 }
 
 export const SpecificBlocksCard: React.FC<SpecificBlocksCardProps> = (
@@ -36,10 +38,26 @@ export const SpecificBlocksCard: React.FC<SpecificBlocksCardProps> = (
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start w-full">
-        <BlockFormPanel {...props} />
+        <BlockFormPanel
+          blockType={props.blockType}
+          setBlockType={props.setBlockType}
+          startDate={props.startDate}
+          setStartDate={props.setStartDate}
+          endDate={props.endDate}
+          setEndDate={props.setEndDate}
+          startTime={props.startTime}
+          setStartTime={props.setStartTime}
+          endTime={props.endTime}
+          setEndTime={props.setEndTime}
+          reason={props.reason}
+          setReason={props.setReason}
+          onAddBlock={props.onAddBlock}
+          isCreatingBlock={props.isCreatingBlock}
+        />
         <BlockedListPanel
           blockedList={props.blockedList}
           onRemoveBlock={props.onRemoveBlock}
+          removingBlockId={props.removingBlockId}
         />
       </div>
     </div>

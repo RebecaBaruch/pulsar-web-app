@@ -97,16 +97,35 @@ export type BackendClientProfile = {
   addressResponse?: BackendAddressResponse;
 };
 
-/** Contrato de escrita `PATCH /api/users/me` — mesmos nomes do backend. */
-export type BackendClientProfilePatch = {
+/** Endereço em `PATCH /api/users/me` (`Address` no Java). */
+export type BackendAddressPatch = {
+  street?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  neighbourhood?: string;
+};
+
+/** Contrato de escrita `PATCH /api/users/me` (`UpdateUserProfileRequest`). */
+export type BackendUpdateUserProfileRequest = {
   name?: string;
   email?: string;
-  telephone?: string;
-  cpf?: string;
-  birthday?: string;
+  phone?: string;
+  address?: BackendAddressPatch;
   emergencyContact?: BackendEmergencyContact;
-  addressResponse?: BackendAddressResponse;
+  about?: string;
+  personalDescription?: string;
+  presentationVideoUrl?: string;
+  base64Image?: string;
+  education?: string[];
+  clinicalSpecialties?: string[];
+  therapeuticApproaches?: string[];
+  specialistType?: SpecialistType;
+  sessionPrice?: number;
+  dateOfBirth?: string;
 };
+
+export type BackendClientProfilePatch = BackendUpdateUserProfileRequest;
 
 export type PaymentMethodBackend =
   | "CREDIT_CARD"

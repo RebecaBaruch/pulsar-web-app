@@ -3,6 +3,10 @@ import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
 import { requireSpecialistSession } from "@/lib/api/server/requireSpecialistSession";
 import { updateSessionUserProfile } from "@/lib/api/server/updateSessionUserProfile";
 import {
+  isProfessionalProfileFormBody,
+  updateSpecialistProfessionalProfile,
+} from "@/lib/api/server/updateSpecialistProfessionalProfile";
+import {
   mergeCpfFromUserIdentity,
   readBackendUserMeRecord,
 } from "@/app/client-user/services/profileMapper";
@@ -67,6 +71,15 @@ export async function PATCH(req: Request) {
 
   try {
     const body: unknown = await req.json();
+
+    if (isProfessionalProfileFormBody(body)) {
+      const result = await updateSpecialistProfessionalProfile(session, body);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     const result = await updateSessionUserProfile(session, body);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

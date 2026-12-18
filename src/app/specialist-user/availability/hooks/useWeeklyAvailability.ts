@@ -75,18 +75,36 @@ export function useWeeklyAvailability() {
     );
   };
 
-  // Adiciona uma nova faixa de horário
+  // Adiciona rascunho local (sem horário) até o usuário salvar
   const addRange = (dayIndex: number) => {
-    const newRange = {
-      id: Math.random().toString(36).substring(2, 9),
-      start: "09:00",
-      end: "17:00",
-    };
-    setWeeklyDays((prev) =>
-      prev.map((day, i) =>
-        i === dayIndex ? { ...day, ranges: [...day.ranges, newRange] } : day
-      )
-    );
+    let newRange: {
+      id: string;
+      start: string;
+      end: string;
+      isDraft: boolean;
+    } | null = null;
+
+    setWeeklyDays((prev) => {
+      const day = prev[dayIndex];
+      if (
+        !day ||
+        day.ranges.some((range) => range.isDraft || range.isEditing)
+      ) {
+        return prev;
+      }
+      newRange = {
+        id: Math.random().toString(36).substring(2, 9),
+        start: "",
+        end: "",
+        isDraft: true,
+      };
+      return prev.map((item, i) =>
+        i === dayIndex
+          ? { ...item, ranges: [...item.ranges, newRange!] }
+          : item,
+      );
+    });
+
     return newRange;
   };
 
@@ -98,6 +116,57 @@ export function useWeeklyAvailability() {
           ? { ...day, ranges: day.ranges.filter((r) => r.id !== rangeId) }
           : day
       )
+    );
+  };
+
+  const startEditingRange = (dayIndex: number, rangeId: string) => {
+    setWeeklyDays((prev) =>
+      prev.map((day, i) => {
+        if (i !== dayIndex) return day;
+        if (day.ranges.some((range) => range.isDraft || range.isEditing)) {
+          return day;
+        }
+        return {
+          ...day,
+          ranges: day.ranges.map((range) => {
+            if (range.id !== rangeId || range.isDraft) return range;
+            return {
+              ...range,
+              isEditing: true,
+              savedStart: range.start,
+              savedEnd: range.end,
+            };
+          }),
+        };
+      }),
+    );
+  };
+
+  const cancelRangeChanges = (dayIndex: number, rangeId: string) => {
+    setWeeklyDays((prev) =>
+      prev.map((day, i) => {
+        if (i !== dayIndex) return day;
+        return {
+          ...day,
+          ranges: day.ranges.flatMap((range) => {
+            if (range.id !== rangeId) return [range];
+            if (range.isDraft) return [];
+            if (range.isEditing) {
+              return [
+                {
+                  ...range,
+                  isEditing: false,
+                  start: range.savedStart ?? range.start,
+                  end: range.savedEnd ?? range.end,
+                  savedStart: undefined,
+                  savedEnd: undefined,
+                },
+              ];
+            }
+            return [range];
+          }),
+        };
+      }),
     );
   };
 
@@ -131,5 +200,7 @@ export function useWeeklyAvailability() {
     addRange,
     removeRange,
     updateTime,
+    startEditingRange,
+    cancelRangeChanges,
   };
 }

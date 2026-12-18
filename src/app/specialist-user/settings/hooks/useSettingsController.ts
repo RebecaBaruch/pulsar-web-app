@@ -76,6 +76,10 @@ export const useSettingsController = () => {
     setProfileData(data);
   }, []);
 
+  const onDetailsSaved = useCallback((data: ProfileDetailsData) => {
+    setProfileDetailsData(data);
+  }, []);
+
   return {
     activeTab,
     setActiveTab,
@@ -83,5 +87,6 @@ export const useSettingsController = () => {
     profileDetailsData,
     loading,
     onProfileSaved,
+    onDetailsSaved,
   };
 };
