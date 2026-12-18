@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
+import { fetchPublicSpecialistDetails } from "@/lib/api/server/fetchPublicSpecialistDetails";
 
 type Params = { params: Promise<{ specialistId: string }> };
 
@@ -7,15 +7,14 @@ export async function GET(_req: Request, { params }: Params) {
   const { specialistId } = await params;
 
   try {
-    const res = await backendFetch(`/api/specialists/${specialistId}`);
-    if (!res.ok) {
+    const result = await fetchPublicSpecialistDetails(specialistId);
+    if (!result.ok) {
       return NextResponse.json(
-        { error: await readBackendError(res) },
-        { status: res.status },
+        { error: result.error },
+        { status: result.status },
       );
     }
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(result.data);
   } catch (error) {
     console.error("GET specialist", error);
     return NextResponse.json(

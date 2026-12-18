@@ -1,35 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
+import { fetchSpecialistAvailableDatesInMonth } from "@/lib/api/server/specialistAvailability";
 
 type Params = { params: Promise<{ specialistId: string }> };
 
 export async function GET(req: NextRequest, { params }: Params) {
   const { specialistId } = await params;
-  const year = req.nextUrl.searchParams.get("year");
-  const month = req.nextUrl.searchParams.get("month");
+  const yearRaw = req.nextUrl.searchParams.get("year");
+  const monthRaw = req.nextUrl.searchParams.get("month");
 
-  const paths = [
-    year && month
-      ? `/api/specialists/${specialistId}/availability?year=${year}&month=${month}`
-      : null,
-    `/api/specialists/${specialistId}/availability`,
-  ].filter(Boolean) as string[];
+  if (!yearRaw || !monthRaw) {
+    return NextResponse.json({ dates: [] });
+  }
+
+  const year = Number(yearRaw);
+  const month = Number(monthRaw);
+
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12
+  ) {
+    return NextResponse.json(
+      { error: "Parâmetros year/month inválidos" },
+      { status: 400 },
+    );
+  }
 
   try {
-    for (const path of paths) {
-      const res = await backendFetch(path);
-      if (res.status === 404) continue;
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: await readBackendError(res) },
-          { status: res.status },
-        );
-      }
-      const data = await res.json();
-      return NextResponse.json(data);
-    }
-
-    return NextResponse.json({ dates: [] });
+    const dates = await fetchSpecialistAvailableDatesInMonth(
+      specialistId,
+      year,
+      month,
+    );
+    return NextResponse.json({ dates });
   } catch (error) {
     console.error("GET availability month", error);
     return NextResponse.json(
