@@ -3,6 +3,12 @@ export interface TimeRange {
   backendId?: string;
   start: string;
   end: string;
+  /** Nova faixa ainda não enviada à API */
+  isDraft?: boolean;
+  /** Faixa salva em edição local até confirmar */
+  isEditing?: boolean;
+  savedStart?: string;
+  savedEnd?: string;
 }
 
 export interface DayAvailability {

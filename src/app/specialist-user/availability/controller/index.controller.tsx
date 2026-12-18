@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AvailabilityView } from "../view/index.view";
@@ -21,16 +21,23 @@ import {
   SpecialistApiError,
 } from "../../services/specialistApi";
 import { buildAvailabilityBlockPayload } from "../../services/availabilityBlockMapper";
-import {
-  conflictsForTimeRangeOnWeekday,
-  conflictsInDateTimeRange,
-  conflictsOnWeekday,
-} from "../../services/availabilityConflicts";
+import { conflictsInDateTimeRange } from "../../services/availabilityConflicts";
+import { timeRangeIsSaveable } from "../timeRangeValidation";
+
+function weeklyAvailabilityErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim();
+  }
+  return fallback;
+}
 
 export default function AvailabilityController() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AvailabilityTab>("weekly");
   const [loading, setLoading] = useState(true);
+  const [savingRangeId, setSavingRangeId] = useState<string | null>(null);
+  const [isCreatingBlock, setIsCreatingBlock] = useState(false);
+  const [removingBlockId, setRemovingBlockId] = useState<string | null>(null);
 
   const [isConflictModalOpen, setIsConflictModalOpen] = useState(false);
   const [conflictingAppointments, setConflictingAppointments] = useState<
@@ -39,7 +46,6 @@ export default function AvailabilityController() {
 
   const weeklyAvailability = useWeeklyAvailability();
   const specificBlocks = useSpecificBlocks();
-  const saveTimerRef = useRef<number | null>(null);
 
   const openConflictModal = (appointments: ConflictingAppointment[]) => {
     setConflictingAppointments(appointments);
@@ -53,7 +59,7 @@ export default function AvailabilityController() {
     });
   };
 
-  const handleAvailabilityConflict = async (
+  const handleBlockConflict = async (
     error: unknown,
     resolveConflicts: () => Promise<ConflictingAppointment[]>,
   ) => {
@@ -67,12 +73,12 @@ export default function AvailabilityController() {
         openConflictModal(conflicts);
       } else {
         toast.error(
-          "Não foi possível concluir a alteração porque há sessões futuras no período.",
+          "Não foi possível criar o bloqueio porque há sessões futuras neste período.",
         );
       }
     } catch {
       toast.error(
-        "Há conflito com sessões agendadas. Revise sua agenda antes de continuar.",
+        "Há conflito com sessões agendadas. Revise sua agenda antes de criar o bloqueio.",
       );
     }
     return true;
@@ -119,17 +125,12 @@ export default function AvailabilityController() {
       await patchAvailabilityDay(day.dayOfWeek, nextEnabled);
     } catch (error) {
       weeklyAvailability.toggleDay(index);
-      const handled = await handleAvailabilityConflict(error, async () => {
-        const appointments = await loadCalendarAppointments();
-        return conflictsOnWeekday(appointments, day.dayOfWeek!);
-      });
-      if (!handled) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Erro ao atualizar disponibilidade do dia.",
-        );
-      }
+      toast.error(
+        weeklyAvailabilityErrorMessage(
+          error,
+          "Erro ao atualizar disponibilidade do dia.",
+        ),
+      );
     }
   };
 
@@ -143,71 +144,73 @@ export default function AvailabilityController() {
     const range = day?.ranges.find((r) => r.id === rangeId);
     if (!day?.dayOfWeek || !range) return;
 
-    const nextStart = field === "start" ? value : range.start;
-    const nextEnd = field === "end" ? value : range.end;
-
+    if (!range.isDraft && !range.isEditing) {
+      weeklyAvailability.startEditingRange(dayIndex, rangeId);
+    }
     weeklyAvailability.updateTime(dayIndex, rangeId, field, value);
-
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(async () => {
-      try {
-        await upsertAvailabilityRange({
-          backendId: range.backendId,
-          dayOfWeek: day.dayOfWeek!,
-          start: nextStart,
-          end: nextEnd,
-        });
-      } catch (error) {
-        weeklyAvailability.updateTime(dayIndex, rangeId, field, range[field]);
-        const handled = await handleAvailabilityConflict(error, async () => {
-          const appointments = await loadCalendarAppointments();
-          return conflictsForTimeRangeOnWeekday(
-            appointments,
-            day.dayOfWeek!,
-            nextStart,
-            nextEnd,
-          );
-        });
-        if (!handled) {
-          toast.error(
-            error instanceof Error ? error.message : "Erro ao salvar horário.",
-          );
-        }
-      }
-    }, 700);
   };
 
-  const handleAddRange = async (dayIndex: number) => {
-    const day = weeklyAvailability.weeklyDays[dayIndex];
-    const newRange = weeklyAvailability.addRange(dayIndex);
-    if (!day?.dayOfWeek || !newRange) return;
+  const handleBeginEditRange = (dayIndex: number, rangeId: string) => {
+    weeklyAvailability.startEditingRange(dayIndex, rangeId);
+  };
 
+  const handleAddRange = (dayIndex: number) => {
+    weeklyAvailability.addRange(dayIndex);
+  };
+
+  const handleCancelRangeChanges = (dayIndex: number, rangeId: string) => {
+    weeklyAvailability.cancelRangeChanges(dayIndex, rangeId);
+  };
+
+  const handleSaveRange = async (dayIndex: number, rangeId: string) => {
+    const day = weeklyAvailability.weeklyDays[dayIndex];
+    const range = day?.ranges.find((r) => r.id === rangeId);
+    if (!day?.dayOfWeek || !range) return;
+    if (!range.isDraft && !range.isEditing) return;
+
+    const baseline =
+      range.isEditing && range.savedStart != null && range.savedEnd != null
+        ? { start: range.savedStart, end: range.savedEnd }
+        : undefined;
+
+    if (
+      !timeRangeIsSaveable(
+        day.ranges,
+        rangeId,
+        range.start,
+        range.end,
+        baseline,
+      )
+    ) {
+      toast.error(
+        "Informe um horário válido que não sobreponha outra faixa deste dia.",
+      );
+      return;
+    }
+
+    const isNew = Boolean(range.isDraft);
+
+    setSavingRangeId(rangeId);
     try {
       await upsertAvailabilityRange({
+        backendId: range.backendId,
         dayOfWeek: day.dayOfWeek,
-        start: newRange.start,
-        end: newRange.end,
+        start: range.start,
+        end: range.end,
       });
       const week = await fetchWeeklyAvailabilities();
       weeklyAvailability.setWeeklyDays(week);
     } catch (error) {
-      weeklyAvailability.removeRange(dayIndex, newRange.id);
-      const handled = await handleAvailabilityConflict(error, async () => {
-        const appointments = await loadCalendarAppointments();
-        return conflictsForTimeRangeOnWeekday(
-          appointments,
-          day.dayOfWeek!,
-          newRange.start,
-          newRange.end,
-        );
-      });
-      if (!handled) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Erro ao adicionar faixa de horário.",
-        );
-      }
+      toast.error(
+        weeklyAvailabilityErrorMessage(
+          error,
+          isNew
+            ? "Erro ao adicionar faixa de horário."
+            : "Erro ao salvar horário.",
+        ),
+      );
+    } finally {
+      setSavingRangeId(null);
     }
   };
 
@@ -230,24 +233,18 @@ export default function AvailabilityController() {
             ),
           );
         }
-        const handled = await handleAvailabilityConflict(error, async () => {
-          const appointments = await loadCalendarAppointments();
-          return day?.dayOfWeek
-            ? conflictsOnWeekday(appointments, day.dayOfWeek)
-            : [];
-        });
-        if (!handled) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Erro ao remover faixa de horário.",
-          );
-        }
+        toast.error(
+          weeklyAvailabilityErrorMessage(
+            error,
+            "Erro ao remover faixa de horário.",
+          ),
+        );
       }
     }
   };
 
   const handleAddBlockWithValidation = async () => {
+    setIsCreatingBlock(true);
     try {
       await createAvailabilityBlock({
         blockType: specificBlocks.blockType,
@@ -267,7 +264,7 @@ export default function AvailabilityController() {
       specificBlocks.setReason("");
       toast.success("Bloqueio criado.");
     } catch (error) {
-      const handled = await handleAvailabilityConflict(error, async () => {
+      const handled = await handleBlockConflict(error, async () => {
         const payload = buildAvailabilityBlockPayload({
           blockType: specificBlocks.blockType,
           startDate: specificBlocks.startDate,
@@ -289,19 +286,22 @@ export default function AvailabilityController() {
           error instanceof Error ? error.message : "Erro ao criar bloqueio.",
         );
       }
+    } finally {
+      setIsCreatingBlock(false);
     }
   };
 
   const handleRemoveBlock = async (id: string) => {
-    const previous = specificBlocks.blockedList;
-    specificBlocks.handleRemoveBlock(id);
+    setRemovingBlockId(id);
     try {
       await deleteAvailabilityBlock(id);
+      specificBlocks.handleRemoveBlock(id);
     } catch (error) {
-      specificBlocks.setBlockedList(previous);
       toast.error(
         error instanceof Error ? error.message : "Erro ao remover bloqueio.",
       );
+    } finally {
+      setRemovingBlockId(null);
     }
   };
 
@@ -321,9 +321,13 @@ export default function AvailabilityController() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       weeklyDays={weeklyAvailability.weeklyDays}
+      savingRangeId={savingRangeId}
       onToggleDay={handleToggleDay}
       onToggleAccordion={weeklyAvailability.toggleAccordion}
       onAddRange={handleAddRange}
+      onBeginEditRange={handleBeginEditRange}
+      onCancelRangeChanges={handleCancelRangeChanges}
+      onSaveRange={handleSaveRange}
       onRemoveRange={handleRemoveRange}
       onTimeChange={handleTimeChange}
       blockedList={specificBlocks.blockedList}
@@ -341,6 +345,8 @@ export default function AvailabilityController() {
       setReason={specificBlocks.setReason}
       onAddBlock={handleAddBlockWithValidation}
       onRemoveBlock={handleRemoveBlock}
+      isCreatingBlock={isCreatingBlock}
+      removingBlockId={removingBlockId}
       isConflictModalOpen={isConflictModalOpen}
       conflictingAppointments={conflictingAppointments}
       onCloseConflictModal={() => setIsConflictModalOpen(false)}

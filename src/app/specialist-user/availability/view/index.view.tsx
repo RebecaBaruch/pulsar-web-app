@@ -19,9 +19,13 @@ interface AvailabilityViewProps {
   onTabChange: (tab: AvailabilityTab) => void;
   // Disponibilidade Semanal Props
   weeklyDays: DayAvailability[];
+  savingRangeId: string | null;
   onToggleDay: (index: number) => void;
   onToggleAccordion: (index: number) => void;
   onAddRange: (index: number) => void;
+  onBeginEditRange: (dayIndex: number, rangeId: string) => void;
+  onCancelRangeChanges: (dayIndex: number, rangeId: string) => void;
+  onSaveRange: (dayIndex: number, rangeId: string) => void;
   onRemoveRange: (dayIndex: number, rangeId: string) => void;
   onTimeChange: (
     dayIndex: number,
@@ -46,6 +50,8 @@ interface AvailabilityViewProps {
   setReason: (value: string) => void;
   onAddBlock: () => void;
   onRemoveBlock: (id: string) => void;
+  isCreatingBlock: boolean;
+  removingBlockId: string | null;
 
   // Modal de Conflitos Props
   isConflictModalOpen: boolean;
@@ -58,9 +64,13 @@ export const AvailabilityView: React.FC<AvailabilityViewProps> = ({
   activeTab,
   onTabChange,
   weeklyDays,
+  savingRangeId,
   onToggleDay,
   onToggleAccordion,
   onAddRange,
+  onBeginEditRange,
+  onCancelRangeChanges,
+  onSaveRange,
   onRemoveRange,
   onTimeChange,
   blockedList,
@@ -78,6 +88,8 @@ export const AvailabilityView: React.FC<AvailabilityViewProps> = ({
   setReason,
   onAddBlock,
   onRemoveBlock,
+  isCreatingBlock,
+  removingBlockId,
   isConflictModalOpen,
   conflictingAppointments,
   onCloseConflictModal,
@@ -114,32 +126,42 @@ export const AvailabilityView: React.FC<AvailabilityViewProps> = ({
         {/* content panel */}
         <div className="flex-1 w-full h-full bg-white rounded-md border border-gray-200 p-4 md:p-6">
           {activeTab === "weekly" ? (
-            <WeeklyAvailabilityCard
-              days={weeklyDays}
-              onToggleDay={onToggleDay}
-              onToggleAccordion={onToggleAccordion}
-              onAddRange={onAddRange}
-              onRemoveRange={onRemoveRange}
-              onTimeChange={onTimeChange}
-            />
+            <div className="animate-in fade-in duration-300 ease-out motion-reduce:animate-none">
+              <WeeklyAvailabilityCard
+                days={weeklyDays}
+                savingRangeId={savingRangeId}
+                onToggleDay={onToggleDay}
+                onToggleAccordion={onToggleAccordion}
+                onAddRange={onAddRange}
+                onBeginEditRange={onBeginEditRange}
+                onCancelRangeChanges={onCancelRangeChanges}
+                onSaveRange={onSaveRange}
+                onRemoveRange={onRemoveRange}
+                onTimeChange={onTimeChange}
+              />
+            </div>
           ) : (
-            <SpecificBlocksCard
-              blockedList={blockedList}
-              blockType={blockType}
-              setBlockType={setBlockType}
-              startDate={startDate}
-              setStartDate={setStartDate}
-              endDate={endDate}
-              setEndDate={setEndDate}
-              startTime={startTime}
-              setStartTime={setStartTime}
-              endTime={endTime}
-              setEndTime={setEndTime}
-              reason={reason}
-              setReason={setReason}
-              onAddBlock={onAddBlock}
-              onRemoveBlock={onRemoveBlock}
-            />
+            <div className="animate-in fade-in duration-300 ease-out motion-reduce:animate-none">
+              <SpecificBlocksCard
+                blockedList={blockedList}
+                blockType={blockType}
+                setBlockType={setBlockType}
+                startDate={startDate}
+                setStartDate={setStartDate}
+                endDate={endDate}
+                setEndDate={setEndDate}
+                startTime={startTime}
+                setStartTime={setStartTime}
+                endTime={endTime}
+                setEndTime={setEndTime}
+                reason={reason}
+                setReason={setReason}
+                onAddBlock={onAddBlock}
+                onRemoveBlock={onRemoveBlock}
+                isCreatingBlock={isCreatingBlock}
+                removingBlockId={removingBlockId}
+              />
+            </div>
           )}
         </div>
       </div>
