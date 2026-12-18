@@ -14,11 +14,19 @@ type BackendListItem = {
   sessionsCompleted?: number;
   registrationNumber?: string;
   specialistType?: BackendSpecialistTypeEnum;
+  presentationVideoUrl?: string;
   presentation?: BackendSpecialistDetails["presentation"];
+  averageRating?: number;
 };
 
 const PLACEHOLDER_AVATAR =
   "https://ui-avatars.com/api/?background=e5e7eb&color=1f2937&name=";
+
+function parseAverageRating(value: unknown): number {
+  if (value == null) return 0;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
 
 function formatPrice(value?: number): string {
   if (value == null || Number.isNaN(value)) return "R$ —";
@@ -39,6 +47,78 @@ function imageFromPresentation(
   return `${PLACEHOLDER_AVATAR}${encodeURIComponent(name ?? "E")}`;
 }
 
+function readOptionalUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+function presentationVideoUrlFrom(input: {
+  presentationVideoUrl?: string;
+  presentation?: BackendSpecialistDetails["presentation"];
+}): string | undefined {
+  return (
+    readOptionalUrl(input.presentationVideoUrl) ??
+    readOptionalUrl(input.presentation?.presentationVideoUrl)
+  );
+}
+
+export function normalizeSpecialistDetailsRaw(
+  raw: unknown,
+):
+  | (BackendSpecialistDetails & {
+      presentationVideoUrl?: string;
+      averageRating?: number;
+    })
+  | null {
+  if (raw == null || typeof raw !== "object") return null;
+
+  let record = raw as Record<string, unknown>;
+  const wrapped = record.data;
+  if (wrapped && typeof wrapped === "object" && !Array.isArray(wrapped)) {
+    record = wrapped as Record<string, unknown>;
+  }
+
+  const id = String(record.id ?? "").trim();
+  const name = String(record.name ?? "").trim();
+  if (!id || !name) return null;
+
+  const presentationRaw = record.presentation;
+  const presentation =
+    presentationRaw && typeof presentationRaw === "object"
+      ? ({
+          ...(presentationRaw as BackendSpecialistDetails["presentation"]),
+        } as BackendSpecialistDetails["presentation"])
+      : undefined;
+
+  const presentationVideoUrl = presentationVideoUrlFrom({
+    presentationVideoUrl: readOptionalUrl(record.presentationVideoUrl),
+    presentation,
+  });
+
+  const mergedPresentation = presentation
+    ? {
+        ...presentation,
+        presentationVideoUrl:
+          presentation.presentationVideoUrl ?? presentationVideoUrl,
+      }
+    : presentationVideoUrl
+      ? { presentationVideoUrl }
+      : undefined;
+
+  return {
+    ...(record as unknown as BackendSpecialistDetails),
+    id,
+    name,
+    presentation: mergedPresentation,
+    presentationVideoUrl,
+    averageRating:
+      typeof record.averageRating === "number"
+        ? record.averageRating
+        : undefined,
+  };
+}
+
 function approachesFromPresentation(
   presentation?: BackendSpecialistDetails["presentation"],
 ) {
@@ -57,7 +137,7 @@ export function mapBackendListItem(item: BackendListItem): SpecialistType {
     role: specialistTypeLabel(item.specialistType),
     crm: item.registrationNumber ?? "",
     location: [item.city, item.state].filter(Boolean).join(", "),
-    rating: 5,
+    rating: parseAverageRating(item.averageRating),
     specialties: (presentation?.specializations ?? []).map((label) => ({
       label,
     })),
@@ -68,11 +148,15 @@ export function mapBackendListItem(item: BackendListItem): SpecialistType {
     about: presentation?.about,
     education: presentation?.academicHistory ?? [],
     personalDescription: presentation?.personalDescription ?? "",
+    videoUrl: presentationVideoUrlFrom({ presentationVideoUrl: item.presentationVideoUrl, presentation }),
   };
 }
 
 export function mapBackendDetails(
-  details: BackendSpecialistDetails,
+  details: BackendSpecialistDetails & {
+    presentationVideoUrl?: string;
+    averageRating?: number;
+  },
 ): SpecialistType {
   const presentation = details.presentation;
   return {
@@ -81,7 +165,7 @@ export function mapBackendDetails(
     role: specialistTypeLabel(details.specialistType),
     crm: details.registrationNumber ?? "",
     location: [details.city, details.state].filter(Boolean).join(", "),
-    rating: 5,
+    rating: parseAverageRating(details.averageRating),
     specialties: (presentation?.specializations ?? []).map((label) => ({
       label,
     })),
@@ -92,5 +176,6 @@ export function mapBackendDetails(
     about: presentation?.about,
     education: presentation?.academicHistory ?? [],
     personalDescription: presentation?.personalDescription ?? "",
+    videoUrl: presentationVideoUrlFrom(details),
   };
 }

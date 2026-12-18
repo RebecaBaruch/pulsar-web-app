@@ -14,4 +14,6 @@ export type SpecialistType = {
   about?: string;
   education: string[];
   personalDescription: string;
+  /** URL do vídeo de apresentação (`presentationVideoUrl` no backend). */
+  videoUrl?: string;
 };

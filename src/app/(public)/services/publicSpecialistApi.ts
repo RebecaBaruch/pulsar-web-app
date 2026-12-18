@@ -1,5 +1,6 @@
+import { timesFromDailyAvailability } from "@/utils/specialistAvailability";
 import type { SpecialistType } from "../find-specialist/components/SpecialistCard/type";
-import { mapBackendDetails } from "./specialistMapper";
+import { mapBackendDetails, normalizeSpecialistDetailsRaw } from "./specialistMapper";
 import { specialistsFromApiPayload } from "./specialistsList";
 
 async function parseError(res: Response): Promise<string> {
@@ -52,7 +53,23 @@ export async function fetchSpecialistById(
   }
 
   const data = await res.json();
-  return mapBackendDetails(data);
+  const details = normalizeSpecialistDetailsRaw(data);
+  if (!details) return null;
+  return mapBackendDetails(details);
+}
+
+export async function fetchSpecialistReviews(
+  specialistId: string,
+): Promise<unknown> {
+  const res = await fetch(`/api/specialists/${specialistId}/reviews`, {
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+
+  return res.json();
 }
 
 export async function fetchAvailabilityDates(
@@ -79,19 +96,5 @@ export async function fetchAvailabilityTimes(
   );
   if (!res.ok) return [];
   const data = await res.json();
-  if (Array.isArray(data)) {
-    return data.filter(Boolean);
-  }
-  if (Array.isArray(data?.times)) {
-    return data.times;
-  }
-  if (Array.isArray(data?.slots)) {
-    return data.slots
-      .filter((slot: { isBooked?: boolean }) => !slot.isBooked)
-      .map((slot: { start?: string }) =>
-        slot.start ? slot.start.slice(0, 5) : "",
-      )
-      .filter(Boolean);
-  }
-  return [];
+  return timesFromDailyAvailability(data);
 }

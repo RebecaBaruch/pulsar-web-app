@@ -26,6 +26,13 @@ function normalizeListItem(raw: unknown): BackendListItem | null {
     | BackendSpecialistDetails["presentation"]
     | undefined;
 
+  const presentationVideoUrl =
+    typeof r.presentationVideoUrl === "string"
+      ? r.presentationVideoUrl
+      : typeof presentation?.presentationVideoUrl === "string"
+        ? presentation.presentationVideoUrl
+        : undefined;
+
   return {
     id,
     name,
@@ -40,6 +47,9 @@ function normalizeListItem(raw: unknown): BackendListItem | null {
         : undefined,
     specialistType: r.specialistType as BackendListItem["specialistType"],
     presentation,
+    presentationVideoUrl,
+    averageRating:
+      typeof r.averageRating === "number" ? r.averageRating : undefined,
   };
 }
 
