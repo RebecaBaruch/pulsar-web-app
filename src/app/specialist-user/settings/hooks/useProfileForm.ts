@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useAuth } from "@/auth/useAuth";
 
 export interface ProfileFormData {
   // personal data
@@ -25,6 +26,7 @@ export const useProfileForm = (
   initialData: ProfileFormData,
   options?: UseProfileFormOptions,
 ) => {
+  const { refreshUser } = useAuth();
   const [formData, setFormData] = useState<ProfileFormData>(initialData);
   const [savedData, setSavedData] = useState<ProfileFormData>(initialData);
   const [shouldValidate, setShouldValidate] = useState(false);
@@ -89,6 +91,7 @@ export const useProfileForm = (
         return next;
       });
       setSavedData(withAvatar);
+      await refreshUser();
 
       const { toast } = await import("sonner");
       toast.success("Foto de perfil atualizada.");

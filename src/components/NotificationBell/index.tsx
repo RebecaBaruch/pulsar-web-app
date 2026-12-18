@@ -9,7 +9,6 @@ import { RoutesUrls } from "@/utils/enum/routes-url";
 import type { SpecialistNotificationItem } from "@/app/specialist-user/services/specialistNotificationMappers";
 import {
   fetchSpecialistNotifications,
-  fetchSpecialistUnreadNotificationCount,
   markAllSpecialistNotificationsRead,
   markSpecialistNotificationRead,
 } from "@/app/specialist-user/services/specialistApi";
@@ -43,15 +42,6 @@ export default function NotificationBell() {
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const loadUnreadCount = useCallback(async () => {
-    try {
-      const count = await fetchSpecialistUnreadNotificationCount();
-      setUnreadCount(count);
-    } catch {
-      // Mantém o último valor exibido no badge.
-    }
-  }, []);
-
   const loadNotifications = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
@@ -68,9 +58,8 @@ export default function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    void loadUnreadCount();
     void loadNotifications();
-  }, [loadUnreadCount, loadNotifications]);
+  }, [loadNotifications]);
 
   const updatePanelPosition = useCallback(() => {
     if (!containerRef.current) return;
@@ -126,10 +115,9 @@ export default function NotificationBell() {
     setUnreadCount((prev) => Math.max(0, prev - 1));
     try {
       await markSpecialistNotificationRead(id);
-      await loadUnreadCount();
+      await loadNotifications();
     } catch {
       void loadNotifications();
-      void loadUnreadCount();
     }
   };
 
@@ -146,7 +134,7 @@ export default function NotificationBell() {
     setUnreadCount(0);
     try {
       await markAllSpecialistNotificationsRead();
-      await loadUnreadCount();
+      await loadNotifications();
     } catch {
       setNotifications(previous);
       setUnreadCount(previousUnread);
@@ -167,6 +155,8 @@ export default function NotificationBell() {
     if (diffDays < 7) return `${diffDays}d atrás`;
     return notifDate.toLocaleDateString("pt-BR");
   };
+
+  const badgeCount = notifications.length === 0 ? 0 : unreadCount;
 
   const panel =
     isOpen && panelPosition ? (
@@ -265,16 +255,16 @@ export default function NotificationBell() {
           onClick={() => setIsOpen((open) => !open)}
           className="relative cursor-pointer rounded-full p-2 transition-colors duration-200 hover:bg-gray-100"
           aria-label={
-            unreadCount > 0
-              ? `Notificações, ${unreadCount} não lidas`
+            badgeCount > 0
+              ? `Notificações, ${badgeCount} não lidas`
               : "Notificações"
           }
           aria-expanded={isOpen}
         >
           <FaBell className="text-lg text-gray-700 hover:text-blue" />
-          {unreadCount > 0 && (
+          {badgeCount > 0 && (
             <div className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-              {unreadCount > 9 ? "9+" : unreadCount}
+              {badgeCount > 9 ? "9+" : badgeCount}
             </div>
           )}
         </button>

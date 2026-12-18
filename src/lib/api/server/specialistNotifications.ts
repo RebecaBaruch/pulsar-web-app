@@ -4,6 +4,7 @@ import {
   NotificationsFetchError,
 } from "./notifications";
 import {
+  mapBackendSpecialistNotification,
   mapBackendSpecialistNotifications,
   type SpecialistNotificationItem,
 } from "@/app/specialist-user/services/specialistNotificationMappers";
@@ -21,5 +22,12 @@ export async function fetchSpecialistNotificationsFromBackend(): Promise<Special
     fetchUnreadNotificationCountFromBackend(),
   ]);
   const notifications = mapBackendSpecialistNotifications(page.content);
-  return { notifications, unreadCount: unread.unreadCount };
+  const hiddenUnreadOnPage = page.content.filter(
+    (item) => !item.read && mapBackendSpecialistNotification(item) === null,
+  ).length;
+  const unreadCount = Math.max(0, unread.unreadCount - hiddenUnreadOnPage);
+  return {
+    notifications,
+    unreadCount: notifications.length === 0 ? 0 : unreadCount,
+  };
 }

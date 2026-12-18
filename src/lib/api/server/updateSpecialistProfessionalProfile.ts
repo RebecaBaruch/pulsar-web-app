@@ -4,6 +4,7 @@ import type { ProfileDetailsData } from "@/app/specialist-user/settings/hooks/us
 import {
   profileDetailsToUpdatePayload,
 } from "@/app/specialist-user/services/settingsProfileMapper";
+import { validateSpecialistProfileDetailsLimits } from "@/app/specialist-user/services/specialistProfileLimits";
 
 export type UpdateSpecialistProfessionalProfileResult =
   | { ok: true }
@@ -13,6 +14,11 @@ export async function updateSpecialistProfessionalProfile(
   _session: AuthResponse,
   details: ProfileDetailsData,
 ): Promise<UpdateSpecialistProfessionalProfileResult> {
+  const limitError = validateSpecialistProfileDetailsLimits(details);
+  if (limitError) {
+    return { ok: false, status: 400, error: limitError };
+  }
+
   const payload = profileDetailsToUpdatePayload(details);
   if (Object.keys(payload).length === 0) {
     return {

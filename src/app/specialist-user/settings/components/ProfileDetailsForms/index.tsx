@@ -18,6 +18,11 @@ import {
   ProfileDetailsData,
 } from "../../hooks/useProfileDetailsForm";
 import {
+  SPECIALIST_PROFILE_ABOUT_MAX_LENGTH,
+  SPECIALIST_PROFILE_PERSONAL_DESCRIPTION_MAX_LENGTH,
+  SPECIALIST_PROFILE_PRESENTATION_VIDEO_URL_MAX_LENGTH,
+} from "@/app/specialist-user/services/specialistProfileLimits";
+import {
   formatProfessionalCode,
   ROLE_CODE_CONFIG,
 } from "@/utils/input-formatting";
@@ -134,7 +139,7 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
         <TextareaField
           label="Sobre (resumo)"
           placeholder="Escreva um breve resumo sobre você..."
-          maxLength={500}
+          maxLength={SPECIALIST_PROFILE_ABOUT_MAX_LENGTH}
           value={formData.summary}
           onChange={(val) => handleChange("summary", val)}
         />
@@ -151,6 +156,7 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
             <input
               type="url"
               placeholder="https://www.youtube.com/watch?v=..."
+              maxLength={SPECIALIST_PROFILE_PRESENTATION_VIDEO_URL_MAX_LENGTH}
               value={formData.videoUrl}
               onChange={(e) => handleChange("videoUrl", e.target.value)}
               className="w-full pl-8 p-3 text-xs text-blue-600 underline border border-gray-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 bg-blue-lightest"
@@ -240,7 +246,7 @@ export const ProfileDetailsForm: React.FC<ProfileDetailsFormProps> = ({
         <TextareaField
           label="Descrição detalhada"
           placeholder="Escreva detalhes sobre sua trajetória e metodologia..."
-          maxLength={1000}
+          maxLength={SPECIALIST_PROFILE_PERSONAL_DESCRIPTION_MAX_LENGTH}
           rows={5}
           value={formData.detailedDescription}
           onChange={(val) => handleChange("detailedDescription", val)}

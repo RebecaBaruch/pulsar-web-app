@@ -134,7 +134,7 @@ function splitEducationLines(education: string): string[] {
     .filter(Boolean);
 }
 
-function resolveAvatarUrl(
+export function resolveSpecialistAvatarUrl(
   sessionUser: AuthUser,
   profile: BackendSpecialistProfile,
   details: BackendSpecialistDetails | Record<string, unknown>,
@@ -254,7 +254,7 @@ export function mapSpecialistSettings(
 
   return {
     profile: {
-      avatarUrl: resolveAvatarUrl(sessionUser, profile, details),
+      avatarUrl: resolveSpecialistAvatarUrl(sessionUser, profile, details),
       name: profile.name ?? sessionUser.name ?? "",
       cpf: formatCpfBr(profile.cpf),
       birthDate: readBirthday(profile),
