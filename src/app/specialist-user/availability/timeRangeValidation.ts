@@ -18,6 +18,23 @@ export function isValidAvailabilityRange(start: string, end: string): boolean {
   return toMinutes(start) < toMinutes(end);
 }
 
+/** Sort ranges by start time; drafts and in-progress edits stay at the end. */
+export function sortTimeRangesByStart(ranges: TimeRange[]): TimeRange[] {
+  return [...ranges].sort((a, b) => {
+    const aPending = Boolean(a.isDraft || a.isEditing);
+    const bPending = Boolean(b.isDraft || b.isEditing);
+    if (aPending !== bPending) return aPending ? 1 : -1;
+    if (aPending) return 0;
+
+    const aOk = isValidTimeValue(a.start);
+    const bOk = isValidTimeValue(b.start);
+    if (!aOk && !bOk) return 0;
+    if (!aOk) return 1;
+    if (!bOk) return -1;
+    return toMinutes(a.start) - toMinutes(b.start);
+  });
+}
+
 function rangesOverlap(
   aStart: string,
   aEnd: string,

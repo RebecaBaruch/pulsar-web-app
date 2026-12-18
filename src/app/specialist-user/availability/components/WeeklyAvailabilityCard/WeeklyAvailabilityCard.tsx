@@ -251,8 +251,9 @@ export const WeeklyAvailabilityCard: React.FC<WeeklyAvailabilityCardProps> = ({
         <h2 className="text-lg font-semibold text-gray-900">
           Disponibilidade semanal
         </h2>
-        <p className="mt-1 text-xs text-gray-400">
-          Configure quando seus clientes poderão agendar as sessões.
+        <p className="mt-1 text-xs text-gray-400 leading-relaxed max-w-2xl">
+          Cadastre os períodos de atendimento de cada dia (ex.: 08h–12h e 13h–17h,
+          com pausa no almoço). Agendamentos só ocorrem nessas faixas.
         </p>
       </div>
 
