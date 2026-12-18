@@ -256,3 +256,23 @@ export type CreateReviewResponse = {
   comment: string;
   status: ReviewStatus;
 };
+
+/** `GET /api/specialists/{specialistId}/availability/{date}` */
+export type BackendDailyAvailabilitySlot = {
+  start: string;
+  end: string;
+  isBooked: boolean;
+};
+
+export type BackendDailyAvailabilityResponse = {
+  date: string;
+  slots: BackendDailyAvailabilitySlot[];
+};
+
+/** `GET /api/specialists/{specialistId}/reviews` */
+export type BackendSpecialistReview = {
+  reviewId: string;
+  specialistId?: string;
+  rating: number;
+  comment: string;
+};
