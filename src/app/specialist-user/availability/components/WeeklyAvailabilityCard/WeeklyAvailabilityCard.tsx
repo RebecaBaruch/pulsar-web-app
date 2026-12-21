@@ -79,7 +79,7 @@ function RangeActions({
           text="Cancelar"
           onClick={onCancel}
           fullWidth={false}
-          size="compact"
+          size="sm"
           isDisabled={isSaving}
         />
         <PrimaryButton
@@ -89,7 +89,7 @@ function RangeActions({
           isDisabled={!canSave}
           isLoading={isSaving}
           fullWidth={false}
-          size="compact"
+          size="sm"
         />
       </div>
 
