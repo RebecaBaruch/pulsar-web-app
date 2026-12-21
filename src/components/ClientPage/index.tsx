@@ -23,7 +23,7 @@ export function ClientPageShell({
 }: ClientPageShellProps) {
   return (
     <section
-      className={`flex w-full overflow-x-hidden min-h-screen justify-center pt-10 pb-10 ${className}`.trim()}
+      className={`flex w-full justify-center overflow-x-clip pt-10 pb-10 ${className}`.trim()}
     >
       <div
         className={`mx-auto flex w-full flex-col ${widthClasses[width]} ${contentClassName || "gap-8"}`.trim()}

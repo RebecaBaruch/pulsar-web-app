@@ -36,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body
-        className={`${workSans.variable} ${inter.variable} antialiased`}
+        className={`${workSans.variable} ${inter.variable} flex min-h-dvh flex-col antialiased`}
       >
         <a href="#main-content" className="skip-link" suppressHydrationWarning>
           Pular para conteúdo principal
@@ -44,7 +44,11 @@ export default function RootLayout({
         <AuthProvider>
           <BookingProvider>
             <A11yDevChecks />
-            <main id="main-content" tabIndex={-1}>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex min-h-0 flex-1 flex-col"
+            >
               {children}
             </main>
             <Toaster position="top-center" richColors />

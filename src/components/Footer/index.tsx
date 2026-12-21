@@ -13,7 +13,11 @@ import Link from "next/link";
 import FooterSkeleton from "./FooterSkeleton";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 
-export default function Footer() {
+type FooterProps = {
+  className?: string;
+};
+
+export default function Footer({ className = "" }: FooterProps) {
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
@@ -29,7 +33,9 @@ export default function Footer() {
   }
 
   return (
-    <footer className="w-full bg-[#f9fafb] text-gray-700 pt-12 mt-16">
+    <footer
+      className={`mt-8 w-full bg-[#f9fafb] pt-12 text-gray-700 ${className}`.trim()}
+    >
       {/* Conteúdo Principal do Footer */}
       <div className="w-full max-w-[1280px] mx-auto px-4 lg:px-16 pb-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
