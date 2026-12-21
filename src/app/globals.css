@@ -64,8 +64,14 @@
     0 2px 4px -1px rgba(199, 199, 199, 0.2);
 }
 
+html,
 body {
-  width: full;
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  width: 100%;
   overflow-x: hidden;
   background: #ffffff;
   font-family: var(--font-work-sans), var(--font-inter), sans-serif;
