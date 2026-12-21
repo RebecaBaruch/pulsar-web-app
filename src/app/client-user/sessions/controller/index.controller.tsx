@@ -13,6 +13,12 @@ import {
 import { useAuth } from "@/auth/useAuth";
 import { useRouter } from "next/navigation";
 import { RoutesUrls } from "@/utils/enum/routes-url";
+import CancelSessionModal from "../../components/CancelSessionModal";
+import { contactWhatsappUtil } from "@/utils/contact-whatsapp";
+import {
+  SESSION_CANCEL_SUCCESS_MESSAGE,
+  sessionCancelErrorMessage,
+} from "../../services/clientUserMessages";
 
 const LOAD_ERROR_FALLBACK =
   "Tente novamente em instantes. Se o problema continuar, entre em contato com o suporte.";
@@ -30,6 +36,12 @@ export default function SessionsController() {
     HistorySessionCardProps[]
   >([]);
   const [cancellingSessionId, setCancellingSessionId] = React.useState<
+    string | null
+  >(null);
+  const [cancelTargetId, setCancelTargetId] = React.useState<string | null>(
+    null,
+  );
+  const [cancelConfirmError, setCancelConfirmError] = React.useState<
     string | null
   >(null);
 
@@ -92,30 +104,55 @@ export default function SessionsController() {
     setHistorySessions(data.historySessions);
   }, []);
 
-  const handleCancelSession = React.useCallback(
-    async (sessionId: string) => {
-      const confirmed = window.confirm(
-        "Tem certeza que deseja cancelar esta sessão?",
-      );
-      if (!confirmed) return;
-
-      setCancellingSessionId(sessionId);
-      try {
-        await cancelClientSession(sessionId);
-        toast.success("Sessão cancelada");
-        await loadSessions();
-      } catch (error) {
-        toast.error(
-          error instanceof ClientUserApiError
-            ? error.message
-            : "Não foi possível cancelar a sessão.",
-        );
-      } finally {
-        setCancellingSessionId(null);
-      }
-    },
-    [loadSessions],
+  const cancelModalSession = React.useMemo(
+    () =>
+      nextSessions.find((session) => session.sessionId === cancelTargetId) ??
+      null,
+    [cancelTargetId, nextSessions],
   );
+
+  const handleCancelSession = React.useCallback((sessionId: string) => {
+    setCancelConfirmError(null);
+    setCancelTargetId(sessionId);
+  }, []);
+
+  const handleRescheduleSession = React.useCallback(
+    (sessionId: string) => {
+      const session = nextSessions.find((item) => item.sessionId === sessionId);
+      if (!session) return;
+
+      contactWhatsappUtil(
+        session.specialistWpp,
+        `Olá ${session.specialistName}, gostaria de reagendar nossa sessão agendada para ${session.sessionDate} às ${session.sessionTime}. Podemos combinar um novo horário?`,
+      );
+    },
+    [nextSessions],
+  );
+
+  const handleCloseCancelModal = React.useCallback(() => {
+    if (cancellingSessionId) return;
+    setCancelConfirmError(null);
+    setCancelTargetId(null);
+  }, [cancellingSessionId]);
+
+  const handleConfirmCancelSession = React.useCallback(async () => {
+    if (!cancelTargetId) return;
+
+    setCancelConfirmError(null);
+    setCancellingSessionId(cancelTargetId);
+    try {
+      await cancelClientSession(cancelTargetId);
+      toast.success(SESSION_CANCEL_SUCCESS_MESSAGE);
+      setCancelTargetId(null);
+      await loadSessions();
+    } catch (error) {
+      const message = sessionCancelErrorMessage(error);
+      setCancelConfirmError(message);
+      toast.error(message);
+    } finally {
+      setCancellingSessionId(null);
+    }
+  }, [cancelTargetId, loadSessions]);
 
   if (authLoading) {
     return (
@@ -124,14 +161,30 @@ export default function SessionsController() {
   }
 
   return (
-    <SessionsView
-      loading={loading}
-      loadError={loadError}
-      onRetry={handleRetry}
-      onCancelSession={handleCancelSession}
-      cancellingSessionId={cancellingSessionId}
-      nextSessions={nextSessions}
-      historySessions={historySessions}
-    />
+    <>
+      <SessionsView
+        loading={loading}
+        loadError={loadError}
+        onRetry={handleRetry}
+        onCancelSession={handleCancelSession}
+        onRescheduleSession={handleRescheduleSession}
+        cancellingSessionId={cancellingSessionId}
+        nextSessions={nextSessions}
+        historySessions={historySessions}
+      />
+      {cancelModalSession ? (
+        <CancelSessionModal
+          isOpen
+          onClose={handleCloseCancelModal}
+          onConfirm={handleConfirmCancelSession}
+          isConfirming={cancellingSessionId === cancelModalSession.sessionId}
+          specialistName={cancelModalSession.specialistName}
+          sessionDate={cancelModalSession.sessionDate}
+          sessionTime={cancelModalSession.sessionTime}
+          startTimeIso={cancelModalSession.startTimeIso}
+          confirmError={cancelConfirmError}
+        />
+      ) : null}
+    </>
   );
 }
