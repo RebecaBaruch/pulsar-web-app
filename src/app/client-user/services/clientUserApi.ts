@@ -1,6 +1,7 @@
 import type {
   BackendSpecialistDetails,
   CreatePaymentRequest,
+  CreatePaymentResponse,
   CreateReviewRequest,
   CreateReviewResponse,
   PaymentProcessedResponse,
@@ -155,7 +156,7 @@ export async function createAndProcessPayment(input: {
   specialistId: string;
   paymentMethod: PaymentMethod;
 }): Promise<PaymentProcessedResponse> {
-  const res = await fetch("/api/payments", {
+  const createRes = await fetch("/api/payments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -165,11 +166,34 @@ export async function createAndProcessPayment(input: {
     }),
   });
 
-  if (!res.ok) {
-    throw new ClientUserApiError(await parseError(res), res.status);
+  if (!createRes.ok) {
+    throw new ClientUserApiError(await parseError(createRes), createRes.status);
   }
 
-  return res.json();
+  const created = (await createRes.json()) as CreatePaymentResponse &
+    PaymentProcessedResponse;
+
+  if (created.paymentUrl) {
+    return {
+      paymentId: created.paymentId,
+      paymentUrl: created.paymentUrl,
+    };
+  }
+
+  const paymentId = created.paymentId;
+  if (!paymentId) {
+    throw new ClientUserApiError("Resposta de pagamento inválida", 502);
+  }
+
+  const processRes = await fetch(`/api/payments/${paymentId}/process`, {
+    method: "POST",
+  });
+
+  if (!processRes.ok) {
+    throw new ClientUserApiError(await parseError(processRes), processRes.status);
+  }
+
+  return processRes.json();
 }
 
 export async function cancelClientSession(sessionId: string): Promise<void> {
