@@ -57,7 +57,7 @@ export default function NoScheduledSessionBanner({
           <PrimaryButton
             text={buttonText}
             rightIcon={buttonRightIcon}
-            size="compact"
+            size="sm"
             fullWidth={false}
             onClick={handleButtonClick}
           />

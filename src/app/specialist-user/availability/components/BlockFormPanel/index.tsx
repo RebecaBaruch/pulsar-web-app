@@ -191,7 +191,7 @@ export const BlockFormPanel: React.FC<BlockFormPanelProps> = ({
           onClick={onAddBlock}
           color="blue"
           fullWidth={false}
-          size="compact"
+          size="sm"
           isDisabled={!canSubmit}
           isLoading={isCreatingBlock}
         />

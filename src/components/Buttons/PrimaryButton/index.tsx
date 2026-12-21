@@ -2,6 +2,11 @@ import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React from "react";
+import {
+  buttonSizeClass,
+  resolveButtonSize,
+  type ButtonSizeProp,
+} from "../buttonSizes";
 
 type ColorOption = "blue" | "green" | "red" | "white" | "dark" | "gray";
 
@@ -13,7 +18,7 @@ type PrimaryButtonProps = {
   onClick?: () => void;
   isDisabled?: boolean;
   color?: ColorOption;
-  size?: "default" | "compact";
+  size?: ButtonSizeProp;
   fullWidth?: boolean;
   isLoading?: boolean;
 };
@@ -57,11 +62,6 @@ const colorStyles: Record<ColorOption, string> = {
   `,
 };
 
-const sizeStyles = {
-  default: "p-3 py-4 lg:py-3 text-xs lg:text-sm",
-  compact: "px-3 py-2 text-[11px] md:px-3 md:py-3 md:text-xs lg:text-sm",
-};
-
 const PrimaryButton = ({
   type = "button",
   icon,
@@ -75,6 +75,7 @@ const PrimaryButton = ({
   isLoading = false,
 }: PrimaryButtonProps) => {
   const disabled = Boolean(isDisabled || isLoading);
+  const sizeKey = resolveButtonSize(size);
 
   return (
     <button
@@ -88,9 +89,8 @@ const PrimaryButton = ({
         flex
         items-center
         justify-center
-        gap-2
         font-semibold
-        ${sizeStyles[size]}
+        ${buttonSizeClass[sizeKey]}
         rounded
         cursor-pointer
         disabled:opacity-50
