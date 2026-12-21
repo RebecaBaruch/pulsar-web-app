@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
 import { requireClientSession } from "@/lib/api/server/requireClientSession";
+import type { PaymentProcessedResponse } from "@/types/backend";
 
 type Params = { params: Promise<{ paymentId: string }> };
 
@@ -27,7 +28,7 @@ export async function POST(_req: Request, { params }: Params) {
       );
     }
 
-    const data = await res.json();
+    const data = (await res.json()) as PaymentProcessedResponse;
     return NextResponse.json(data);
   } catch (error) {
     console.error("POST process payment", error);

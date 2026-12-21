@@ -144,6 +144,12 @@ export type RedeemPartnerCodeRequest = {
   code: string;
 };
 
+/** `POST /api/payments` quando o backend ainda não devolve a URL do gateway. */
+export type CreatePaymentResponse = {
+  paymentId: string;
+  paymentUrl?: string;
+};
+
 export type PaymentProcessedResponse = {
   paymentId: string;
   paymentUrl: string;
