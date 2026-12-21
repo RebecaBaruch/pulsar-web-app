@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { clientCardClass, ClientPageShell } from "@/components/ClientPage";
+import { ClientPageShell } from "@/components/ClientPage";
 import SessionsHeader, { ActiveTab } from "../components/SessionsHeader";
 import NextSessionsList from "../components/NextSessionsList";
 import HistorySessionsList from "../components/HistorySessionsList";
@@ -14,6 +14,7 @@ interface SessionsViewProps {
   loadError?: string | null;
   onRetry?: () => void;
   onCancelSession?: (sessionId: string) => void;
+  onRescheduleSession?: (sessionId: string) => void;
   cancellingSessionId?: string | null;
   nextSessions: NextSessionCardProps[];
   historySessions: HistorySessionCardProps[];
@@ -24,6 +25,7 @@ export default function SessionsView({
   loadError = null,
   onRetry,
   onCancelSession,
+  onRescheduleSession,
   cancellingSessionId = null,
   nextSessions,
   historySessions,
@@ -38,6 +40,7 @@ export default function SessionsView({
       loadError={loadError}
       onRetry={onRetry}
       onCancelSession={onCancelSession}
+      onRescheduleSession={onRescheduleSession}
       cancellingSessionId={cancellingSessionId}
     />
   );
@@ -53,12 +56,13 @@ export default function SessionsView({
   );
 
   return (
-    <ClientPageShell contentClassName="flex flex-col gap-4">
+    <ClientPageShell
+      className="pb-6"
+      contentClassName="flex flex-col gap-4"
+    >
       <SessionsHeader activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <div
-        className={`${clientCardClass} overflow-x-hidden p-4 transition-all duration-300 ease-in-out motion-reduce:transition-none md:p-5`}
-      >
+      <div className="motion-reduce:transition-none">
         <div
           id="sessions-panel-next"
           role="tabpanel"

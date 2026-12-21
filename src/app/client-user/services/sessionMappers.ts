@@ -210,6 +210,7 @@ function toCardBase(
     sessionDate: formatSessionDatePt(session.startTime),
     sessionTime: formatSessionTimePt(session.startTime),
     startTimeIso: session.startTime,
+    sessionStatus: session.status,
   };
 }
 
