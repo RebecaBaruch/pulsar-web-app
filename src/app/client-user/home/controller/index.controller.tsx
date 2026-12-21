@@ -14,6 +14,12 @@ import {
 import type { NextSessionCardProps } from "../../sessions/components/NextSessionsList/NextSessionCard";
 import { daysUntil } from "@/utils/sessionSchedule";
 import { getFirstName } from "@/utils/timeGreeting";
+import { contactWhatsappUtil } from "@/utils/contact-whatsapp";
+import CancelSessionModal from "../../components/CancelSessionModal";
+import {
+  SESSION_CANCEL_SUCCESS_MESSAGE,
+  sessionCancelErrorMessage,
+} from "../../services/clientUserMessages";
 
 const LOAD_ERROR_FALLBACK =
   "Tente novamente em instantes. Se o problema continuar, entre em contato com o suporte.";
@@ -34,6 +40,12 @@ export default function HomeController() {
   const [nextSession, setNextSession] =
     React.useState<NextSessionCardProps | null>(null);
   const [cancellingSessionId, setCancellingSessionId] = React.useState<
+    string | null
+  >(null);
+  const [cancelTargetId, setCancelTargetId] = React.useState<string | null>(
+    null,
+  );
+  const [cancelConfirmError, setCancelConfirmError] = React.useState<
     string | null
   >(null);
 
@@ -94,30 +106,55 @@ export default function HomeController() {
     setNextSession(data.nextSessions[0] ?? null);
   }, []);
 
-  const handleCancelSession = React.useCallback(
-    async (sessionId: string) => {
-      const confirmed = window.confirm(
-        "Tem certeza que deseja cancelar esta sessão?",
-      );
-      if (!confirmed) return;
+  const handleRescheduleSession = React.useCallback(
+    (sessionId: string) => {
+      const session = nextSession;
+      if (!session?.sessionId || session.sessionId !== sessionId) return;
 
-      setCancellingSessionId(sessionId);
-      try {
-        await cancelClientSession(sessionId);
-        toast.success("Sessão cancelada");
-        await reloadNextSession();
-      } catch (error) {
-        toast.error(
-          error instanceof ClientUserApiError
-            ? error.message
-            : "Não foi possível cancelar a sessão.",
-        );
-      } finally {
-        setCancellingSessionId(null);
-      }
+      contactWhatsappUtil(
+        session.specialistWpp,
+        `Olá ${session.specialistName}, gostaria de reagendar nossa sessão agendada para ${session.sessionDate} às ${session.sessionTime}. Podemos combinar um novo horário?`,
+      );
     },
-    [reloadNextSession],
+    [nextSession],
   );
+
+  const cancelModalSession = React.useMemo(() => {
+    if (!cancelTargetId || nextSession?.sessionId !== cancelTargetId) {
+      return null;
+    }
+    return nextSession;
+  }, [cancelTargetId, nextSession]);
+
+  const handleCancelSession = React.useCallback((sessionId: string) => {
+    setCancelConfirmError(null);
+    setCancelTargetId(sessionId);
+  }, []);
+
+  const handleCloseCancelModal = React.useCallback(() => {
+    if (cancellingSessionId) return;
+    setCancelConfirmError(null);
+    setCancelTargetId(null);
+  }, [cancellingSessionId]);
+
+  const handleConfirmCancelSession = React.useCallback(async () => {
+    if (!cancelTargetId) return;
+
+    setCancelConfirmError(null);
+    setCancellingSessionId(cancelTargetId);
+    try {
+      await cancelClientSession(cancelTargetId);
+      toast.success(SESSION_CANCEL_SUCCESS_MESSAGE);
+      setCancelTargetId(null);
+      await reloadNextSession();
+    } catch (error) {
+      const message = sessionCancelErrorMessage(error);
+      setCancelConfirmError(message);
+      toast.error(message);
+    } finally {
+      setCancellingSessionId(null);
+    }
+  }, [cancelTargetId, reloadNextSession]);
 
   if (loading) return <Home loading={true} />;
 
@@ -133,18 +170,35 @@ export default function HomeController() {
         ),
         sessionDate: nextSession.sessionDate,
         sessionTime: nextSession.sessionTime,
+        sessionStatus: nextSession.sessionStatus,
       }
     : null;
 
   return (
-    <Home
-      userName={getFirstName(user?.name, "você")}
-      sessionsLoading={sessionsLoading}
-      sessionsLoadError={sessionsLoadError}
-      onRetrySessions={handleRetrySessions}
-      nextSession={nextSessionMeta}
-      onCancelSession={handleCancelSession}
-      cancellingSessionId={cancellingSessionId}
-    />
+    <>
+      <Home
+        userName={getFirstName(user?.name, "você")}
+        sessionsLoading={sessionsLoading}
+        sessionsLoadError={sessionsLoadError}
+        onRetrySessions={handleRetrySessions}
+        nextSession={nextSessionMeta}
+        onCancelSession={handleCancelSession}
+        onRescheduleSession={handleRescheduleSession}
+        cancellingSessionId={cancellingSessionId}
+      />
+      {cancelModalSession ? (
+        <CancelSessionModal
+          isOpen
+          onClose={handleCloseCancelModal}
+          onConfirm={handleConfirmCancelSession}
+          isConfirming={cancellingSessionId === cancelModalSession.sessionId}
+          specialistName={cancelModalSession.specialistName}
+          sessionDate={cancelModalSession.sessionDate}
+          sessionTime={cancelModalSession.sessionTime}
+          startTimeIso={cancelModalSession.startTimeIso}
+          confirmError={cancelConfirmError}
+        />
+      ) : null}
+    </>
   );
 }

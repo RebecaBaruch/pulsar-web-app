@@ -24,8 +24,10 @@ interface HomeViewProps {
     daysCount: number;
     sessionTime: string;
     sessionDate: string;
+    sessionStatus?: string;
   } | null;
   onCancelSession?: (sessionId: string) => void;
+  onRescheduleSession?: (sessionId: string) => void;
   cancellingSessionId?: string | null;
 }
 
@@ -37,6 +39,7 @@ export default function HomeView({
   onRetrySessions,
   nextSession,
   onCancelSession,
+  onRescheduleSession,
   cancellingSessionId = null,
 }: HomeViewProps) {
   if (loading) {
@@ -67,7 +70,9 @@ export default function HomeView({
             daysCount={nextSession.daysCount}
             sessionDate={nextSession.sessionDate}
             sessionTime={nextSession.sessionTime}
+            sessionStatus={nextSession.sessionStatus}
             onCancelSession={onCancelSession}
+            onRescheduleSession={onRescheduleSession}
             cancelling={cancellingSessionId === nextSession.sessionId}
           />
         ) : (
