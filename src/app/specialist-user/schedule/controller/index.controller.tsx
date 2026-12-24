@@ -1,8 +1,8 @@
 "use client";
 
 import React, { JSX } from "react";
-import { toast } from "sonner";
 import { ScheduleView } from "../view/index.view";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { useCalendar } from "../hooks/useCalendar";
 import { timeSlots } from "@/utils/time-slots";
 import { AppointmentData } from "../types";
@@ -16,6 +16,7 @@ import {
 
 export default function HomeController(): JSX.Element {
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
   const [appointments, setAppointments] = React.useState<AppointmentData[]>([]);
 
   const [selectedAppointment, setSelectedAppointment] =
@@ -38,8 +39,9 @@ export default function HomeController(): JSX.Element {
         referenceDate: calendar.currentDate,
       });
       setAppointments(data);
+      setLoadError(false);
     } catch {
-      toast.error("Não foi possível carregar a agenda.");
+      setLoadError(true);
       setAppointments([]);
     } finally {
       setIsLoading(false);
@@ -108,6 +110,33 @@ export default function HomeController(): JSX.Element {
 
   if (isLoading) {
     return <ScheduleSkeleton />;
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex w-full flex-col gap-6">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-gray-900 lg:text-2xl">
+            Agenda
+          </h1>
+          <p className="text-sm text-gray">
+            Visualize e gerencie seus atendimentos.
+          </p>
+        </div>
+        <Tapume
+          variant="error"
+          title="Não foi possível carregar a agenda"
+          description={TAPUME_ERROR_DESCRIPTION}
+          action={{
+            label: "Tentar novamente",
+            onClick: () => {
+              setIsLoading(true);
+              void reloadCalendar();
+            },
+          }}
+        />
+      </div>
+    );
   }
 
   return (

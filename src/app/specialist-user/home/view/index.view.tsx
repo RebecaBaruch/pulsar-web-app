@@ -3,8 +3,8 @@
 import React from "react";
 import NextSessionHeader from "@/components/NextSessionHeader";
 import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 import { TodayAgenda, TodayAgendaData } from "../components/TodayAgenda";
-import NoNextSessionBanner from "../components/NoNextSessionBanner";
 import { WeeklyOverview, WeeklyOverviewData } from "../components/WeeklyOverview";
 import type { SpecialistNextSession } from "../../services/specialistApi";
 
@@ -62,7 +62,15 @@ export default function HomeView({
               sessionTime={nextSession.sessionTime}
             />
           ) : (
-            <NoNextSessionBanner />
+            <Tapume
+              variant="empty"
+              title="Nenhuma sessão agendada"
+              description="Quando houver atendimentos, sua próxima sessão aparece aqui."
+              action={{
+                label: "Ver agenda",
+                href: RoutesUrls.SPECIALIST_SCHEDULE,
+              }}
+            />
           )}
 
           <div className="flex flex-col md:flex-row gap-4">

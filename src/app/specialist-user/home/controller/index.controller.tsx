@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { toast } from "sonner";
 import Home from "../view/index.view";
 import HomeSkeleton from "../components/HomeSkeleton";
 import {
@@ -30,6 +29,8 @@ const emptyWeekly: WeeklyOverviewData = {
 export default function HomeController() {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
+  const [retryKey, setRetryKey] = React.useState(0);
   const [todayAgendaData, setTodayAgendaData] =
     React.useState<TodayAgendaData>(emptyToday);
   const [weeklyOverviewData, setWeeklyOverviewData] =
@@ -41,6 +42,8 @@ export default function HomeController() {
     let cancelled = false;
 
     (async () => {
+      setIsLoading(true);
+      setLoadError(false);
       try {
         const [dashboard, session] = await Promise.all([
           fetchSpecialistDashboard(),
@@ -52,7 +55,7 @@ export default function HomeController() {
         setNextSession(session);
       } catch {
         if (!cancelled) {
-          toast.error("Não foi possível carregar o resumo da agenda.");
+          setLoadError(true);
           setTodayAgendaData(emptyToday);
           setWeeklyOverviewData(emptyWeekly);
           setNextSession(null);
@@ -65,7 +68,7 @@ export default function HomeController() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [retryKey]);
 
   const greeting = getTimeGreeting();
   const firstName = getFirstName(user?.name);
@@ -81,6 +84,8 @@ export default function HomeController() {
       todayAgendaData={todayAgendaData}
       weeklyOverviewData={weeklyOverviewData}
       nextSession={nextSession}
+      loadError={loadError}
+      onRetry={() => setRetryKey((key) => key + 1)}
     />
   );
 }
