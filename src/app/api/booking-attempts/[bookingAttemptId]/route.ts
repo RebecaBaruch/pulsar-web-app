@@ -18,7 +18,9 @@ export async function GET(_req: Request, context: RouteContext) {
   }
 
   try {
-    const res = await backendFetch(`/api/booking-attempts/${bookingAttemptId}`);
+    const res = await backendFetch(`/api/booking-attempts/${bookingAttemptId}`, {
+      signal: AbortSignal.timeout(25_000),
+    });
 
     if (!res.ok) {
       return NextResponse.json(

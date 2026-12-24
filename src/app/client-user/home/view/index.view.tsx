@@ -6,6 +6,7 @@ import { ClientPageShell } from "@/components/ClientPage";
 import MySessions from "../components/MySessions";
 import SpecialistsSection from "../components/SpecialistsSection";
 import HomeSkeleton from "../components/HomeSkeleton";
+import { Skeleton } from "@/components/Skeleton";
 import NoSessionHeader from "../components/NoSessionHeader";
 import NextSessionLoadErrorHeader from "../components/NextSessionLoadErrorHeader";
 import PendingBookingBanner, {
@@ -34,6 +35,7 @@ interface HomeViewProps {
   cancellingSessionId?: string | null;
   pendingBooking?: PendingBookingBannerProps | null;
   onPendingBookingAction?: () => void;
+  onCancelPendingBooking?: () => void;
 }
 
 export default function HomeView({
@@ -48,6 +50,7 @@ export default function HomeView({
   cancellingSessionId = null,
   pendingBooking = null,
   onPendingBookingAction,
+  onCancelPendingBooking,
 }: HomeViewProps) {
   if (loading) {
     return <HomeSkeleton />;
@@ -64,11 +67,12 @@ export default function HomeView({
           <PendingBookingBanner
             {...pendingBooking}
             onOpenPendingFlow={onPendingBookingAction ?? (() => {})}
+            onCancel={onCancelPendingBooking}
           />
         ) : null}
 
         {sessionsLoading ? (
-          <div className="h-32 animate-pulse rounded-lg bg-gray-light" />
+          <Skeleton className="h-32 w-full rounded-lg" />
         ) : sessionsLoadError ? (
           <NextSessionLoadErrorHeader
             detail={sessionsLoadError}
