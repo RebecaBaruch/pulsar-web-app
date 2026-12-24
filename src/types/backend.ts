@@ -144,6 +144,12 @@ export type RedeemPartnerCodeRequest = {
   code: string;
 };
 
+/** `POST /api/payments` quando o backend ainda não devolve a URL do gateway. */
+export type CreatePaymentResponse = {
+  paymentId: string;
+  paymentUrl?: string;
+};
+
 export type PaymentProcessedResponse = {
   paymentId: string;
   paymentUrl: string;
@@ -162,6 +168,36 @@ export type ScheduleSessionResponse = {
   clientId: string;
   startTime: string;
   endTime: string;
+};
+
+export type BookingAttemptStatus =
+  | "PENDING_PAYMENT"
+  | "CONSUMED"
+  | "EXPIRED"
+  | "CANCELLED";
+
+export type BookingAttemptPaymentStatus =
+  | "CREATED"
+  | "PENDING"
+  | "PAID"
+  | string;
+
+/** `POST /api/booking-attempts` */
+export type CreateBookingAttemptRequest = {
+  specialistId: string;
+  startAt: string;
+  endAt: string;
+  paymentMethod: PaymentMethodBackend;
+};
+
+export type BookingAttemptResponse = {
+  bookingAttemptId: string;
+  paymentId: string;
+  sessionId: string | null;
+  status: BookingAttemptStatus;
+  paymentStatus: BookingAttemptPaymentStatus;
+  paymentUrl: string | null;
+  expiresAt: string;
 };
 
 /** `POST /api/auth/register` — cadastro de cliente (Java). */

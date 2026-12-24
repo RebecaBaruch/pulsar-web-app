@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
 import { requireClientSession } from "@/lib/api/server/requireClientSession";
-import type {
-  CreatePaymentRequest,
-  PaymentProcessedResponse,
-} from "@/types/backend";
+import type { CreatePaymentRequest } from "@/types/backend";
 
 export async function POST(req: Request) {
   const session = await requireClientSession();
@@ -38,8 +35,42 @@ export async function POST(req: Request) {
       );
     }
 
-    const data = (await res.json()) as PaymentProcessedResponse;
-    return NextResponse.json(data);
+    const raw = await res.text();
+    let parsed: unknown;
+
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      parsed = raw.replace(/"/g, "").trim();
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "paymentUrl" in parsed &&
+      typeof (parsed as { paymentUrl?: unknown }).paymentUrl === "string" &&
+      (parsed as { paymentUrl: string }).paymentUrl
+    ) {
+      return NextResponse.json(parsed);
+    }
+
+    let paymentId: string | undefined;
+
+    if (typeof parsed === "string") {
+      paymentId = parsed;
+    } else if (parsed && typeof parsed === "object") {
+      const record = parsed as { paymentId?: string; id?: string };
+      paymentId = record.paymentId ?? record.id;
+    }
+
+    if (!paymentId) {
+      return NextResponse.json(
+        { error: "Resposta de pagamento inválida" },
+        { status: 502 },
+      );
+    }
+
+    return NextResponse.json({ paymentId });
   } catch (error) {
     console.error("POST /api/payments", error);
     return NextResponse.json(

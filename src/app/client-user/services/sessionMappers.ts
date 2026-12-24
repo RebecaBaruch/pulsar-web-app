@@ -6,7 +6,7 @@ import {
 } from "@/utils/sessionSchedule";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
-import { historyReviewPresentation } from "./sessionReview";
+import { historyReviewPresentation, normalizeSessionStatus } from "./sessionReview";
 
 const PLACEHOLDER_AVATAR =
   "https://ui-avatars.com/api/?background=2563eb&color=fff&name=";
@@ -210,7 +210,18 @@ function toCardBase(
     sessionDate: formatSessionDatePt(session.startTime),
     sessionTime: formatSessionTimePt(session.startTime),
     startTimeIso: session.startTime,
+    sessionStatus: session.status,
   };
+}
+
+/** Card da home: apenas sessão já confirmada (pós-pagamento). */
+export function pickHomeNextSession(
+  sessions: NextSessionCardProps[],
+): NextSessionCardProps | null {
+  const confirmed = sessions.find(
+    (session) => normalizeSessionStatus(session.sessionStatus) === "CONFIRMED",
+  );
+  return confirmed ?? null;
 }
 
 export function mapSplitSessionsToCards(

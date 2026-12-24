@@ -14,8 +14,8 @@ import NavBar from "@/components/NavBar";
 
 export default function LandingPageView() {
   return (
-    <div className="overflow-x-hidden">
-      <main className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col overflow-x-hidden">
+      <main className="flex flex-1 flex-col items-center">
         <NavBar />
         <HeroSection />
         <Introduction />

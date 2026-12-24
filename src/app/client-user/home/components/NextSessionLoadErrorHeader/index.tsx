@@ -46,7 +46,7 @@ export default function NextSessionLoadErrorHeader({
           <div className="md:hidden">
             <PrimaryButton
               text="Tentar novamente"
-              size="compact"
+              size="sm"
               fullWidth={false}
               onClick={onRetry}
             />

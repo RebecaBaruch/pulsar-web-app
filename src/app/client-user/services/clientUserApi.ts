@@ -1,12 +1,22 @@
 import type {
   BackendSpecialistDetails,
+  BookingAttemptResponse,
+  CreateBookingAttemptRequest,
   CreatePaymentRequest,
+  CreatePaymentResponse,
   CreateReviewRequest,
   CreateReviewResponse,
   PaymentProcessedResponse,
   ScheduleSessionRequest,
   ScheduleSessionResponse,
 } from "@/types/backend";
+import {
+  isBookingAttemptFailed,
+  isBookingConfirmed,
+  isBookingPaymentUrlReady,
+  nextPollDelayMs,
+  sleep,
+} from "@/utils/bookingAttempt";
 import type { LocalUser } from "../profile/profile-types";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
@@ -150,12 +160,124 @@ function toBackendPaymentMethod(method: PaymentMethod): CreatePaymentRequest["pa
   }
 }
 
+export async function createBookingAttempt(
+  body: CreateBookingAttemptRequest,
+  idempotencyKey: string,
+): Promise<BookingAttemptResponse> {
+  const res = await fetch("/api/booking-attempts", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
+
+  return res.json();
+}
+
+export async function fetchBookingAttempt(
+  bookingAttemptId: string,
+): Promise<BookingAttemptResponse> {
+  const res = await fetch(`/api/booking-attempts/${bookingAttemptId}`, {
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new ClientUserApiError(await parseError(res), res.status);
+  }
+
+  return res.json();
+}
+
+export class BookingAttemptFlowError extends Error {
+  readonly attempt: BookingAttemptResponse;
+
+  constructor(message: string, attempt: BookingAttemptResponse) {
+    super(message);
+    this.name = "BookingAttemptFlowError";
+    this.attempt = attempt;
+  }
+}
+
+type PollBookingAttemptOptions = {
+  signal?: AbortSignal;
+  onUpdate?: (attempt: BookingAttemptResponse) => void;
+  maxWaitMs?: number;
+};
+
+async function pollBookingAttempt(
+  bookingAttemptId: string,
+  isDone: (attempt: BookingAttemptResponse) => boolean,
+  options: PollBookingAttemptOptions = {},
+): Promise<BookingAttemptResponse> {
+  const startedAt = Date.now();
+  const maxWaitMs = options.maxWaitMs ?? 15 * 60_000;
+  let index = 0;
+
+  while (true) {
+    const attempt = await fetchBookingAttempt(bookingAttemptId);
+    options.onUpdate?.(attempt);
+
+    if (isBookingAttemptFailed(attempt)) {
+      throw new BookingAttemptFlowError(
+        attempt.status === "EXPIRED"
+          ? "O prazo para pagamento expirou. Inicie um novo agendamento."
+          : "Não foi possível concluir o pagamento. Tente novamente.",
+        attempt,
+      );
+    }
+
+    if (isDone(attempt)) {
+      return attempt;
+    }
+
+    if (Date.now() - startedAt >= maxWaitMs) {
+      throw new BookingAttemptFlowError(
+        "O pagamento está demorando mais que o esperado. Você pode tentar novamente em instantes.",
+        attempt,
+      );
+    }
+
+    await sleep(nextPollDelayMs(index), options.signal);
+    index += 1;
+  }
+}
+
+/** Aguarda o link do Asaas (paymentUrl) após `POST /api/booking-attempts`. */
+export async function waitForBookingPaymentUrl(
+  bookingAttemptId: string,
+  options?: PollBookingAttemptOptions,
+): Promise<BookingAttemptResponse> {
+  return pollBookingAttempt(
+    bookingAttemptId,
+    (attempt) => isBookingPaymentUrlReady(attempt),
+    options,
+  );
+}
+
+/** Aguarda confirmação do webhook (sessão criada). */
+export async function waitForBookingConfirmation(
+  bookingAttemptId: string,
+  options?: PollBookingAttemptOptions,
+): Promise<BookingAttemptResponse> {
+  return pollBookingAttempt(
+    bookingAttemptId,
+    (attempt) => isBookingConfirmed(attempt),
+    options,
+  );
+}
+
 export async function createAndProcessPayment(input: {
   sessionId: string;
   specialistId: string;
   paymentMethod: PaymentMethod;
 }): Promise<PaymentProcessedResponse> {
-  const res = await fetch("/api/payments", {
+  const createRes = await fetch("/api/payments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -165,11 +287,34 @@ export async function createAndProcessPayment(input: {
     }),
   });
 
-  if (!res.ok) {
-    throw new ClientUserApiError(await parseError(res), res.status);
+  if (!createRes.ok) {
+    throw new ClientUserApiError(await parseError(createRes), createRes.status);
   }
 
-  return res.json();
+  const created = (await createRes.json()) as CreatePaymentResponse &
+    PaymentProcessedResponse;
+
+  if (created.paymentUrl) {
+    return {
+      paymentId: created.paymentId,
+      paymentUrl: created.paymentUrl,
+    };
+  }
+
+  const paymentId = created.paymentId;
+  if (!paymentId) {
+    throw new ClientUserApiError("Resposta de pagamento inválida", 502);
+  }
+
+  const processRes = await fetch(`/api/payments/${paymentId}/process`, {
+    method: "POST",
+  });
+
+  if (!processRes.ok) {
+    throw new ClientUserApiError(await parseError(processRes), processRes.status);
+  }
+
+  return processRes.json();
 }
 
 export async function cancelClientSession(sessionId: string): Promise<void> {

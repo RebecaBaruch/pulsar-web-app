@@ -24,10 +24,12 @@ export default function ClientLayout({
   if (loading) return null;
 
   return (
-    <div className="w-full">
+    <div className="flex min-h-dvh w-full flex-1 flex-col">
       <LoggedNavBar />
-      <div className="container mx-auto w-full max-w-[1280px] p-4 lg:p-8">{children}</div>
-      <Footer/>
+      <div className="container mx-auto w-full max-w-[1280px] p-4 lg:p-8">
+        {children}
+      </div>
+      <Footer className="mt-auto shrink-0" />
     </div>
   );
 }
