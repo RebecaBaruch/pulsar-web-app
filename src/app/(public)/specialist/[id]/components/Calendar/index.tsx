@@ -6,10 +6,7 @@ import {
   faChevronLeft,
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
-import {
-  CalendarDatesLoadingBadge,
-  CalendarDaysSkeleton,
-} from "./CalendarDatesLoading";
+import { CalendarDaysSkeleton } from "./CalendarDatesLoading";
 
 interface CalendarProps {
   selectedDate: Date | null;
@@ -118,7 +115,7 @@ export default function Calendar({
           key={day}
           onClick={() => !isDisabled && onSelectDate(date)}
           disabled={isDisabled}
-          className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-medium transition-all sm:h-9 sm:w-9 sm:text-xs ${
+          className={`mx-auto flex aspect-square h-8 w-full max-w-9 items-center justify-center rounded-full text-[11px] font-medium transition-all sm:h-9 sm:max-w-10 sm:text-xs ${
             isDisabled
               ? "cursor-not-allowed text-gray-300"
               : "cursor-pointer hover:bg-blue-100"
@@ -152,14 +149,11 @@ export default function Calendar({
   };
 
   return (
-    <div className="flex w-full min-w-0 max-w-[17.5rem] flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 md:mx-auto lg:mx-0">
+    <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:p-4">
       <div className="flex w-full items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="text-xs font-semibold text-gray-darkest">
-            {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-          </h3>
-          {datesLoading ? <CalendarDatesLoadingBadge /> : null}
-        </div>
+        <h3 className="min-w-0 text-xs font-semibold text-gray-darkest">
+          {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+        </h3>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"

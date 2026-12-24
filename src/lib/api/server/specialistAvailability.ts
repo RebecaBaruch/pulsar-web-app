@@ -1,6 +1,10 @@
 import { formatLocalDateYmd } from "@/utils/localDate";
 import { dayHasFreeSlots } from "@/utils/specialistAvailability";
 import { backendFetch } from "@/lib/api/server/backendClient";
+import {
+  getSessionAccessToken,
+  getSessionCookie,
+} from "@/auth/services/sessionService";
 
 const MONTH_CACHE_TTL_MS = 3 * 60 * 1000;
 const DAY_FETCH_CONCURRENCY = 12;
@@ -10,8 +14,18 @@ type MonthCacheEntry = { expiresAt: number; dates: string[] };
 const monthResultCache = new Map<string, MonthCacheEntry>();
 const monthInflight = new Map<string, Promise<string[]>>();
 
-function monthCacheKey(specialistId: string, year: number, month: number) {
-  return `${specialistId}:${year}-${String(month).padStart(2, "0")}`;
+function monthCacheKey(
+  specialistId: string,
+  year: number,
+  month: number,
+  authenticated: boolean,
+) {
+  return `${specialistId}:${year}-${String(month).padStart(2, "0")}:${authenticated ? "auth" : "anon"}`;
+}
+
+async function requestIsAuthenticated(): Promise<boolean> {
+  const session = await getSessionCookie();
+  return Boolean(getSessionAccessToken(session));
 }
 
 async function mapWithConcurrency<T, R>(
@@ -77,7 +91,8 @@ export async function fetchSpecialistAvailableDatesInMonth(
   year: number,
   month: number,
 ): Promise<string[]> {
-  const key = monthCacheKey(specialistId, year, month);
+  const authenticated = await requestIsAuthenticated();
+  const key = monthCacheKey(specialistId, year, month, authenticated);
 
   const cached = monthResultCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
@@ -89,9 +104,13 @@ export async function fetchSpecialistAvailableDatesInMonth(
 
   const task = fetchMonthDatesFromBackend(specialistId, year, month)
     .then((dates) => {
+      const ttl =
+        !authenticated && dates.length === 0
+          ? 30_000
+          : MONTH_CACHE_TTL_MS;
       monthResultCache.set(key, {
         dates,
-        expiresAt: Date.now() + MONTH_CACHE_TTL_MS,
+        expiresAt: Date.now() + ttl,
       });
       monthInflight.delete(key);
       return dates;

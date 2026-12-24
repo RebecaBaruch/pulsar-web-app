@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import LandingPageView from "../view/index.view";
+import LandingPageSkeleton from "../components/LandingPageSkeleton";
 import { useAuth } from "@/auth/useAuth";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 
@@ -17,7 +18,7 @@ export default function LandingPageController() {
   }, [user, loading, router]);
 
   if (loading || user?.role === "SPECIALIST") {
-    return null;
+    return <LandingPageSkeleton />;
   }
 
   return <LandingPageView />;

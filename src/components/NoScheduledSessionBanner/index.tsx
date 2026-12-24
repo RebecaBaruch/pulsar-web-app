@@ -2,17 +2,22 @@
 
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import { RoutesUrls } from "@/utils/enum/routes-url";
-import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { useRouter } from "next/navigation";
 import React from "react";
+
+type BannerSize = "default" | "compact";
+
+/** High-contrast mini illustration for brand-blue surfaces */
+const DEFAULT_ILLUSTRATION = "/images/empty-schedule-on-blue.svg";
 
 type NoScheduledSessionBannerProps = {
   title: string;
   description: string;
   buttonText: string;
-  imageSrc: string;
-  imageAlt?: string;
-  buttonRightIcon?: IconDefinition;
+  href?: string;
+  illustrationSrc?: string;
+  illustrationAlt?: string;
+  size?: BannerSize;
   onScheduleClick?: () => void;
 };
 
@@ -20,56 +25,81 @@ export default function NoScheduledSessionBanner({
   title,
   description,
   buttonText,
-  imageSrc,
-  imageAlt = "",
-  buttonRightIcon,
+  href = RoutesUrls.FIND_SPECIALIST,
+  illustrationSrc = DEFAULT_ILLUSTRATION,
+  illustrationAlt = "",
+  size = "default",
   onScheduleClick,
 }: NoScheduledSessionBannerProps) {
   const router = useRouter();
+  const headingId = React.useId();
+  const isCompact = size === "compact";
 
   const handleButtonClick = () => {
     if (onScheduleClick) {
       onScheduleClick();
       return;
     }
-    router.push(RoutesUrls.FIND_SPECIALIST);
+    router.push(href);
   };
 
   return (
-    <div className="flex w-full flex-row items-center gap-3 rounded-xl bg-blue-100 p-4 md:items-center md:gap-6 md:rounded-lg md:bg-blue-100 md:p-6">
-      <img
-        src={imageSrc}
-        alt={imageAlt}
-        className="order-2 h-[4.5rem] w-[4.5rem] shrink-0 object-contain md:order-1 md:h-15 md:w-15"
-      />
+    <div
+      className={`w-full rounded-xl bg-blue shadow-md shadow-blue/15 ${
+        isCompact ? "px-4 py-3 md:px-5 md:py-4" : "px-4 py-4 md:px-6 md:py-5"
+      }`}
+      role="status"
+      aria-labelledby={headingId}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center md:gap-4">
+          <img
+            src={illustrationSrc}
+            alt={illustrationAlt}
+            aria-hidden={illustrationAlt === ""}
+            className={`shrink-0 object-contain drop-shadow-sm ${
+              isCompact
+                ? "h-11 w-11 md:h-12 md:w-12"
+                : "h-12 w-12 md:h-14 md:w-14"
+            }`}
+          />
 
-      <div className="order-1 flex min-w-0 flex-1 flex-col gap-2 text-left md:order-2 md:gap-1">
-        <div>
-          <h2 className="text-sm font-semibold leading-tight text-gray-darkest md:text-base">
-            {title}
-          </h2>
-          <p className="mt-0.5 text-xs leading-snug text-gray-dark md:mt-1 md:text-sm">
-            {description}
-          </p>
+          <div className="min-w-0">
+            <h2
+              id={headingId}
+              className={
+                isCompact
+                  ? "text-xs font-semibold leading-snug text-white md:text-sm"
+                  : "text-sm font-semibold leading-snug text-white md:text-base"
+              }
+            >
+              {title}
+            </h2>
+            <p
+              className={
+                isCompact
+                  ? "mt-0.5 text-[11px] leading-snug text-white/85 md:text-xs"
+                  : "mt-0.5 text-xs leading-snug text-white/85 md:mt-1 md:text-sm"
+              }
+            >
+              {description}
+            </p>
+          </div>
         </div>
 
-        <div className="md:hidden">
+        <div
+          className={`w-full shrink-0 sm:w-auto ${
+            isCompact ? "sm:min-w-[8.5rem]" : "sm:min-w-[10.5rem]"
+          }`}
+        >
           <PrimaryButton
             text={buttonText}
-            rightIcon={buttonRightIcon}
+            color="white"
             size="sm"
-            fullWidth={false}
+            fullWidth
             onClick={handleButtonClick}
           />
         </div>
-      </div>
-
-      <div className="order-3 hidden w-auto shrink-0 md:block md:min-w-[12.5rem]">
-        <PrimaryButton
-          text={buttonText}
-          rightIcon={buttonRightIcon}
-          onClick={handleButtonClick}
-        />
       </div>
     </div>
   );

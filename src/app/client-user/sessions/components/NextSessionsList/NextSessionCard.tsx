@@ -3,13 +3,16 @@ import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SessionMoreActionsMenu from "@/components/SessionMoreActionsMenu";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
-  faCalendar,
   faCalendarDays,
-  faClock,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { openWhatsAppChat } from "../../utils/openWppChat";
+import { isSessionAwaitingPayment } from "@/components/SessionStatusBadge";
+import { useRouter } from "next/navigation";
+import SessionListCardLayout, {
+  sessionCardActionShellClass,
+  sessionCardActionsGridClass,
+} from "../SessionListCardLayout";
 
 export type NextSessionCardProps = {
   sessionId?: string;
@@ -32,9 +35,6 @@ type NextSessionCardComponentProps = NextSessionCardProps & {
   cancelling?: boolean;
 };
 
-const actionButtonShellClass =
-  "w-full min-h-11 md:w-auto [&_button]:min-h-11 md:[&_button]:w-auto md:[&_button]:min-w-[7.25rem]";
-
 export default function NextSessionCard({
   sessionId,
   profilePic,
@@ -44,13 +44,16 @@ export default function NextSessionCard({
   specialistWpp,
   sessionDate,
   sessionTime,
+  sessionStatus,
   onCancel,
   onReschedule,
   cancelling = false,
 }: NextSessionCardComponentProps) {
+  const router = useRouter();
   const scheduleSummary = `${sessionDate}, ${sessionTime}`;
+  const awaitingPayment = isSessionAwaitingPayment(sessionStatus);
   const showMoreActions = Boolean(
-    sessionId && (onCancel || onReschedule),
+    sessionId && !awaitingPayment && (onCancel || onReschedule),
   );
 
   const handleChatClick = () => {
@@ -82,77 +85,48 @@ export default function NextSessionCard({
     }
   }
 
-  return (
-    <article
-      className="rounded-lg border border-gray-light bg-white p-4 motion-reduce:transition-none"
-      aria-label={`Próxima sessão com ${specialistName}, ${scheduleSummary}`}
-    >
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-5">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <img
-            src={profilePic}
-            alt=""
-            className="h-10 w-10 shrink-0 rounded-full object-cover"
+  const actions = (
+    <div className={sessionCardActionsGridClass(showMoreActions)}>
+      {showMoreActions ? (
+        <div className={`${sessionCardActionShellClass} relative z-10`}>
+          <SessionMoreActionsMenu items={moreActionsItems} />
+        </div>
+      ) : null}
+      <div className={sessionCardActionShellClass}>
+        {awaitingPayment ? (
+          <PrimaryButton
+            text="Concluir pagamento"
+            color="blue"
+            size="sm"
+            fullWidth
+            onClick={() => router.push("/client-user/checkout/pending")}
           />
-
-          <div className="min-w-0 space-y-2">
-            <div>
-              <h3 className="text-sm font-semibold leading-snug text-gray-darkest md:text-base">
-                {specialistName}
-              </h3>
-              <p className="mt-0.5 text-xs font-light text-gray-dark md:text-sm">
-                {specialistType} • {credentialCode}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1 text-xs font-light text-gray-darkest md:text-sm">
-                <FontAwesomeIcon
-                  icon={faCalendar}
-                  className="text-blue"
-                  size="xs"
-                  aria-hidden
-                />
-                {sessionDate}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-light text-gray-darkest md:text-sm">
-                <FontAwesomeIcon
-                  icon={faClock}
-                  className="text-blue"
-                  size="xs"
-                  aria-hidden
-                />
-                <span>
-                  <span className="sr-only">Horário: </span>
-                  {sessionTime}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`grid w-full gap-2.5 min-[400px]:grid-cols-2 md:ml-auto md:w-auto md:min-w-[18rem] md:shrink-0 ${
-            showMoreActions ? "" : "min-[400px]:grid-cols-1"
-          }`}
-        >
-          {showMoreActions ? (
-            <div className={`${actionButtonShellClass} relative z-10`}>
-              <SessionMoreActionsMenu items={moreActionsItems} />
-            </div>
-          ) : null}
-          <div className={actionButtonShellClass}>
-            <PrimaryButton
-              text="Conversar"
-              icon={faWhatsapp}
-              color="blue"
-              size="sm"
-              fullWidth
-              onClick={handleChatClick}
-            />
-          </div>
-        </div>
+        ) : (
+          <PrimaryButton
+            text="Conversar"
+            icon={faWhatsapp}
+            color="blue"
+            size="sm"
+            fullWidth
+            onClick={handleChatClick}
+          />
+        )}
       </div>
-    </article>
+    </div>
+  );
+
+  return (
+    <SessionListCardLayout
+      ariaLabel={`Próxima sessão com ${specialistName}, ${scheduleSummary}`}
+      sessionStatus={sessionStatus}
+      statusContext="upcoming"
+      profilePic={profilePic}
+      specialistName={specialistName}
+      specialistType={specialistType}
+      credentialCode={credentialCode}
+      sessionDate={sessionDate}
+      sessionTime={sessionTime}
+      actions={actions}
+    />
   );
 }

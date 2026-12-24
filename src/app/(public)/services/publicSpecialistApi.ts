@@ -79,7 +79,7 @@ export async function fetchAvailabilityDates(
 ): Promise<string[]> {
   const res = await fetch(
     `/api/specialists/${specialistId}/availability?year=${year}&month=${month + 1}`,
-    { cache: "no-store" },
+    { cache: "no-store", credentials: "include" },
   );
   if (!res.ok) return [];
   const data = await res.json();
@@ -92,7 +92,7 @@ export async function fetchAvailabilityTimes(
 ): Promise<string[]> {
   const res = await fetch(
     `/api/specialists/${specialistId}/availability/${dateISO}`,
-    { cache: "no-store" },
+    { cache: "no-store", credentials: "include" },
   );
   if (!res.ok) return [];
   const data = await res.json();

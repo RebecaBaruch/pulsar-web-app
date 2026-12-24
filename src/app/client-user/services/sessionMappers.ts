@@ -6,7 +6,13 @@ import {
 } from "@/utils/sessionSchedule";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
-import { historyReviewPresentation } from "./sessionReview";
+import type { BookingAttemptResponse } from "@/types/backend";
+import {
+  isBookingAttemptFailed,
+  isBookingAwaitingBackendConfirmation,
+  isBookingConfirmed,
+} from "@/utils/bookingAttempt";
+import { historyReviewPresentation, normalizeSessionStatus } from "./sessionReview";
 
 const PLACEHOLDER_AVATAR =
   "https://ui-avatars.com/api/?background=2563eb&color=fff&name=";
@@ -214,6 +220,86 @@ function toCardBase(
   };
 }
 
+/** Card da home: sessão confirmada; opcionalmente prioriza a criada no checkout. */
+export function pickHomeNextSession(
+  sessions: NextSessionCardProps[],
+  preferredSessionId?: string | null,
+): NextSessionCardProps | null {
+  if (preferredSessionId) {
+    const byId = sessions.find(
+      (session) => session.sessionId === preferredSessionId,
+    );
+    if (byId) return byId;
+  }
+
+  const confirmed = sessions.find(
+    (session) => normalizeSessionStatus(session.sessionStatus) === "CONFIRMED",
+  );
+  if (confirmed) return confirmed;
+
+  const awaitingPayment = sessions.find((session) =>
+    isUpcomingSessionAwaitingPayment(session.sessionStatus),
+  );
+  return awaitingPayment ?? null;
+}
+
+export function isUpcomingSessionAwaitingPayment(status?: string): boolean {
+  return normalizeSessionStatus(status) === "AWAITING_PAYMENT";
+}
+
+/**
+ * Cruza a lista do backend com a tentativa local: se o pagamento ainda não foi
+ * confirmado (PAID/CONSUMED), a sessão aparece como pagamento pendente.
+ */
+function markSessionRowAwaitingPayment<T extends {
+  sessionId?: string;
+  sessionStatus?: string;
+}>(sessions: T[], sessionId: string): T[] {
+  return sessions.map((session) =>
+    session.sessionId === sessionId
+      ? { ...session, sessionStatus: "AWAITING_PAYMENT" }
+      : session,
+  );
+}
+
+export function applyBookingAttemptPaymentState(
+  nextSessions: NextSessionCardProps[],
+  attempt: BookingAttemptResponse | null | undefined,
+): NextSessionCardProps[] {
+  if (!attempt) return nextSessions;
+  if (
+    isBookingConfirmed(attempt) ||
+    isBookingAwaitingBackendConfirmation(attempt) ||
+    isBookingAttemptFailed(attempt)
+  ) {
+    return nextSessions;
+  }
+
+  const { sessionId } = attempt;
+  if (!sessionId) return nextSessions;
+
+  return markSessionRowAwaitingPayment(nextSessions, sessionId);
+}
+
+export function applyBookingAttemptPaymentStateToHistory(
+  historySessions: HistorySessionCardProps[],
+  attempt: BookingAttemptResponse | null | undefined,
+): HistorySessionCardProps[] {
+  if (!attempt) return historySessions;
+  if (
+    isBookingConfirmed(attempt) ||
+    isBookingAwaitingBackendConfirmation(attempt) ||
+    isBookingAttemptFailed(attempt)
+  ) {
+    return historySessions;
+  }
+
+  const { sessionId } = attempt;
+  if (!sessionId) return historySessions;
+
+  return markSessionRowAwaitingPayment(historySessions, sessionId);
+}
+
 export function mapSplitSessionsToCards(
   futureSessions: BackendSession[],
   historySessionsRaw: BackendSession[],
@@ -256,7 +342,9 @@ export function mapSessionToCards(
   for (const session of sorted) {
     const start = new Date(session.startTime);
     const details = specialistById.get(session.specialistId);
-    const status = String(session.status ?? "CONFIRMED").toUpperCase() as BackendSession["status"];
+    const status = session.status
+      ? (String(session.status).toUpperCase() as BackendSession["status"])
+      : undefined;
     const isPast = start.getTime() < now.getTime();
     const isHistory =
       isPast ||
@@ -268,6 +356,7 @@ export function mapSessionToCards(
     if (isHistory) {
       historySessions.push(withHistoryReviewFlags(session, details));
     } else if (
+      !status ||
       status === "CONFIRMED" ||
       status === "AWAITING_PAYMENT" ||
       status === "SCHEDULING" ||

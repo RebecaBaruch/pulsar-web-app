@@ -23,7 +23,7 @@ export default function FindSpecialistView({
   return (
     <>
       {loading ? (
-        <FindSpecialistSkeleton length={specialists.length} />
+        <FindSpecialistSkeleton />
       ) : (
         <section className="flex w-full overflow-x-hidden min-h-screen justify-center items-start pt-8">
           <div className="flex flex-col gap-12 w-full max-w-[1150px] mx-auto">
