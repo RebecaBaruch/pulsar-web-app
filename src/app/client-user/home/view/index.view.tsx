@@ -8,6 +8,9 @@ import SpecialistsSection from "../components/SpecialistsSection";
 import HomeSkeleton from "../components/HomeSkeleton";
 import NoSessionHeader from "../components/NoSessionHeader";
 import NextSessionLoadErrorHeader from "../components/NextSessionLoadErrorHeader";
+import PendingBookingBanner, {
+  type PendingBookingBannerProps,
+} from "../components/PendingBookingBanner";
 
 interface HomeViewProps {
   loading?: boolean;
@@ -29,6 +32,8 @@ interface HomeViewProps {
   onCancelSession?: (sessionId: string) => void;
   onRescheduleSession?: (sessionId: string) => void;
   cancellingSessionId?: string | null;
+  pendingBooking?: PendingBookingBannerProps | null;
+  onPendingBookingAction?: () => void;
 }
 
 export default function HomeView({
@@ -41,6 +46,8 @@ export default function HomeView({
   onCancelSession,
   onRescheduleSession,
   cancellingSessionId = null,
+  pendingBooking = null,
+  onPendingBookingAction,
 }: HomeViewProps) {
   if (loading) {
     return <HomeSkeleton />;
@@ -52,6 +59,13 @@ export default function HomeView({
         <h1 className="text-2xl font-semibold text-gray-darkest">
           Olá, {userName} 👋
         </h1>
+
+        {pendingBooking ? (
+          <PendingBookingBanner
+            {...pendingBooking}
+            onOpenPendingFlow={onPendingBookingAction ?? (() => {})}
+          />
+        ) : null}
 
         {sessionsLoading ? (
           <div className="h-32 animate-pulse rounded-lg bg-gray-light" />
@@ -75,7 +89,7 @@ export default function HomeView({
             onRescheduleSession={onRescheduleSession}
             cancelling={cancellingSessionId === nextSession.sessionId}
           />
-        ) : (
+        ) : pendingBooking ? null : (
           <NoSessionHeader />
         )}
 
