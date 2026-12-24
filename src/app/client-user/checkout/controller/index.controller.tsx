@@ -9,8 +9,13 @@ import { PaymentMethod } from "../components/PaymentOptions";
 import { useBooking } from "@/context/BookingContext";
 import { buildSessionWindow } from "@/utils/sessionSchedule";
 import {
+  isBookingAttemptFailed,
+  isBookingAwaitingGatewayPayment,
   isBookingConfirmed,
+  isBookingPaymentUrlReady,
+  clearPendingBookingStorage,
   readPendingBookingAttemptId,
+  redirectToBookingPaymentUrl,
   savePendingBookingAttemptId,
   savePendingBookingSnapshot,
 } from "@/utils/bookingAttempt";
@@ -168,7 +173,7 @@ function CheckoutControllerInner() {
       }
 
       setCheckoutPhase("redirecting");
-      window.location.href = paymentUrl;
+      redirectToBookingPaymentUrl(paymentUrl);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
@@ -200,7 +205,26 @@ function CheckoutControllerInner() {
       try {
         const attempt = await fetchBookingAttempt(pendingId);
         if (cancelled || isBookingConfirmed(attempt)) return;
-        router.replace("/client-user/checkout/pending");
+
+        if (isBookingAttemptFailed(attempt)) {
+          clearPendingBookingStorage();
+          return;
+        }
+
+        if (
+          attempt.paymentStatus === "PAID" ||
+          (attempt.paymentStatus === "PENDING" && attempt.sessionId)
+        ) {
+          router.replace("/client-user/checkout/pending");
+          return;
+        }
+
+        if (
+          isBookingAwaitingGatewayPayment(attempt) &&
+          isBookingPaymentUrlReady(attempt)
+        ) {
+          redirectToBookingPaymentUrl(attempt.paymentUrl);
+        }
       } catch {
         /* ignore — usuário pode iniciar novo checkout */
       }
