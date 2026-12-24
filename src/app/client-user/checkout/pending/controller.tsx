@@ -11,6 +11,10 @@ import {
 } from "@/components/ClientPage";
 import {
   clearPendingBookingStorage,
+  isBookingPaymentBeingPrepared,
+  isBookingConfirmed,
+  isBookingAttemptFailed,
+  redirectToBookingPaymentUrl,
   readPendingBookingAttemptId,
 } from "@/utils/bookingAttempt";
 import {
@@ -18,6 +22,7 @@ import {
   ClientUserApiError,
   fetchBookingAttempt,
   waitForBookingConfirmation,
+  waitForBookingPaymentUrl,
 } from "../../services/clientUserApi";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 
@@ -40,13 +45,39 @@ export default function CheckoutPendingController() {
 
     (async () => {
       try {
-        const current = await fetchBookingAttempt(attemptId);
-        if (current.paymentStatus === "PAID" || current.sessionId) {
+        let current = await fetchBookingAttempt(attemptId);
+
+        if (isBookingConfirmed(current)) {
           clearPendingBookingStorage();
           toast.success("Agendamento confirmado!");
           router.replace(RoutesUrls.CLIENT_SESSIONS);
           return;
         }
+
+        if (isBookingAttemptFailed(current)) {
+          throw new BookingAttemptFlowError(
+            current.status === "EXPIRED"
+              ? "O prazo para pagamento expirou. Inicie um novo agendamento."
+              : "Não foi possível concluir o pagamento. Tente novamente.",
+            current,
+          );
+        }
+
+        if (isBookingPaymentBeingPrepared(current)) {
+          setStatusText("Preparando link de pagamento…");
+          current = await waitForBookingPaymentUrl(attemptId, {
+            signal: abort.signal,
+          });
+          if (redirectToBookingPaymentUrl(current.paymentUrl)) {
+            return;
+          }
+          throw new ClientUserApiError(
+            "Link de pagamento indisponível. Tente novamente.",
+            502,
+          );
+        }
+
+        setStatusText("Confirmando seu pagamento com a operadora…");
 
         await waitForBookingConfirmation(attemptId, {
           signal: abort.signal,
