@@ -8,26 +8,22 @@ import {
   ClientPageShell,
   clientCardClass,
 } from "@/components/ClientPage";
-import CheckoutFlowLoadingScreen from "../components/CheckoutFlowLoadingScreen";
 import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
-import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import {
   clearPendingBookingStorage,
   isBookingAwaitingGatewayPayment,
   isBookingPaymentBeingPrepared,
-  extractBookingPaymentUrl,
   isBookingConfirmed,
   isBookingAttemptFailed,
   redirectToBookingPaymentUrl,
   readPendingBookingAttemptId,
-  readPendingBookingSnapshot,
 } from "@/utils/bookingAttempt";
 import {
   BookingAttemptFlowError,
   ClientUserApiError,
-  ensureBookingPaymentUrl,
   fetchBookingAttempt,
   waitForBookingConfirmation,
+  waitForBookingPaymentUrl,
 } from "../../services/clientUserApi";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 
@@ -37,16 +33,6 @@ export default function CheckoutPendingController() {
     "Confirmando seu pagamento com a operadora…",
   );
   const [failed, setFailed] = React.useState(false);
-  const [gatewayResumeUrl, setGatewayResumeUrl] = React.useState<string | null>(
-    null,
-  );
-  const [loadingVariant, setLoadingVariant] = React.useState<
-    "preparing-link" | "confirming-payment"
-  >("confirming-payment");
-  const bookingSnapshot = React.useMemo(
-    () => readPendingBookingSnapshot(),
-    [],
-  );
 
   React.useEffect(() => {
     const attemptId = readPendingBookingAttemptId();
@@ -80,37 +66,21 @@ export default function CheckoutPendingController() {
 
         if (isBookingAwaitingGatewayPayment(current)) {
           if (isBookingPaymentBeingPrepared(current)) {
-            setLoadingVariant("preparing-link");
-            setStatusText(
-              "Gerando o link de pagamento com a operadora. Aguarde um instante.",
-            );
-          } else {
-            setLoadingVariant("preparing-link");
+            setStatusText("Preparando link de pagamento…");
+            current = await waitForBookingPaymentUrl(attemptId, {
+              signal: abort.signal,
+            });
           }
-          current = await ensureBookingPaymentUrl(current, {
-            signal: abort.signal,
-          });
-          const paymentUrl = extractBookingPaymentUrl(current);
-          if (!paymentUrl) {
-            throw new ClientUserApiError(
-              "Link de pagamento indisponível. Tente novamente.",
-              502,
-            );
-          }
-          if (redirectToBookingPaymentUrl(paymentUrl)) {
+          if (redirectToBookingPaymentUrl(current.paymentUrl)) {
             return;
           }
-          setGatewayResumeUrl(paymentUrl);
-          setStatusText(
-            "Seu pagamento ainda não foi concluído. Você pode voltar ao checkout do Asaas quando quiser.",
+          throw new ClientUserApiError(
+            "Link de pagamento indisponível. Tente novamente.",
+            502,
           );
-          return;
         }
 
-        setLoadingVariant("confirming-payment");
-        setStatusText(
-          "Recebemos seu pagamento. Estamos finalizando o agendamento no sistema.",
-        );
+        setStatusText("Confirmando seu pagamento com a operadora…");
 
         await waitForBookingConfirmation(attemptId, {
           signal: abort.signal,
@@ -147,31 +117,6 @@ export default function CheckoutPendingController() {
     return () => abort.abort();
   }, [router]);
 
-  if (gatewayResumeUrl) {
-    return (
-      <ClientPageShell>
-        <div className={`flex flex-col gap-6 p-6 ${clientCardClass}`}>
-          <ClientPageHeader
-            title="Pagamento pendente"
-            description={statusText}
-            align="center"
-          />
-          <PrimaryButton
-            text="Continuar no pagamento"
-            onClick={() => redirectToBookingPaymentUrl(gatewayResumeUrl)}
-          />
-          <button
-            type="button"
-            onClick={() => router.push("/client-user/checkout")}
-            className="text-center text-sm font-medium text-blue underline"
-          >
-            Voltar ao checkout da Pulsar
-          </button>
-        </div>
-      </ClientPageShell>
-    );
-  }
-
   if (failed) {
     const isMissingPending =
       statusText === "Nenhum pagamento pendente encontrado.";
@@ -206,15 +151,17 @@ export default function CheckoutPendingController() {
   }
 
   return (
-    <CheckoutFlowLoadingScreen
-      variant={loadingVariant}
-      statusLine={statusText}
-      specialistName={bookingSnapshot?.specialistName}
-      specialistRole={bookingSnapshot?.specialistRole}
-      specialistPhotoUrl={bookingSnapshot?.specialistPhotoUrl}
-      appointmentDate={bookingSnapshot?.appointmentDate}
-      appointmentTime={bookingSnapshot?.appointmentTime}
-      timeZone={bookingSnapshot?.timeZone}
-    />
+    <ClientPageShell>
+      <div className={`flex flex-col gap-6 p-6 ${clientCardClass}`}>
+        <ClientPageHeader
+          title="Confirmando agendamento"
+          description={statusText}
+          align="center"
+        />
+        <p className="text-center text-sm text-gray-dark" aria-live="polite">
+          Isso pode levar alguns segundos. Não feche esta página.
+        </p>
+      </div>
+    </ClientPageShell>
   );
 }

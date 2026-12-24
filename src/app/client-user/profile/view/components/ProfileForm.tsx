@@ -21,7 +21,6 @@ import SelectInput from "@/components/SelectInput";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SecondaryButton from "@/components/Buttons/SecondaryButton";
 import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
-import { Skeleton } from "@/components/Skeleton";
 import { relationshipDegreeOptions } from "@/utils/relate-degree-values";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 import { fetchClientProfile } from "../../../services/clientUserApi";
@@ -103,11 +102,7 @@ export default function ProfileForm() {
 
   if (authLoading || profileLoading) {
     return (
-      <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando perfil">
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-32 w-full rounded-lg" />
-        <Skeleton className="h-40 w-full rounded-lg" />
-      </div>
+      <div className="h-40 animate-pulse rounded-lg bg-gray-light" aria-hidden />
     );
   }
 
