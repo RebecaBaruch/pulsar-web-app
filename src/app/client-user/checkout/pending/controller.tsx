@@ -3,12 +3,12 @@
 import React from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import {
   ClientPageHeader,
   ClientPageShell,
   clientCardClass,
 } from "@/components/ClientPage";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import {
   clearPendingBookingStorage,
   isBookingAwaitingGatewayPayment,
@@ -117,6 +117,39 @@ export default function CheckoutPendingController() {
     return () => abort.abort();
   }, [router]);
 
+  if (failed) {
+    const isMissingPending =
+      statusText === "Nenhum pagamento pendente encontrado.";
+
+    return (
+      <ClientPageShell>
+        {isMissingPending ? (
+          <Tapume
+            variant="empty"
+            size="page"
+            title="Nenhum pagamento pendente"
+            description="Não encontramos um pagamento em andamento. Escolha um especialista para começar um novo agendamento."
+            action={{
+              label: "Encontrar especialista",
+              href: RoutesUrls.FIND_SPECIALIST,
+            }}
+          />
+        ) : (
+          <Tapume
+            variant="error"
+            size="page"
+            title="Não foi possível confirmar o pagamento"
+            description={statusText || TAPUME_ERROR_DESCRIPTION}
+            action={{
+              label: "Voltar ao checkout",
+              href: "/client-user/checkout",
+            }}
+          />
+        )}
+      </ClientPageShell>
+    );
+  }
+
   return (
     <ClientPageShell>
       <div className={`flex flex-col gap-6 p-6 ${clientCardClass}`}>
@@ -125,17 +158,9 @@ export default function CheckoutPendingController() {
           description={statusText}
           align="center"
         />
-        {failed ? (
-          <PrimaryButton
-            text="Voltar ao checkout"
-            type="button"
-            onClick={() => router.push("/client-user/checkout")}
-          />
-        ) : (
-          <p className="text-center text-sm text-gray-dark" aria-live="polite">
-            Isso pode levar alguns segundos. Não feche esta página.
-          </p>
-        )}
+        <p className="text-center text-sm text-gray-dark" aria-live="polite">
+          Isso pode levar alguns segundos. Não feche esta página.
+        </p>
       </div>
     </ClientPageShell>
   );

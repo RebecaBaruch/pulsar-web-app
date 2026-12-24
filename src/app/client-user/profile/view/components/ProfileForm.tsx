@@ -20,6 +20,7 @@ import LinkButton from "@/components/LinkButton";
 import SelectInput from "@/components/SelectInput";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SecondaryButton from "@/components/Buttons/SecondaryButton";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { relationshipDegreeOptions } from "@/utils/relate-degree-values";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 import { fetchClientProfile } from "../../../services/clientUserApi";
@@ -28,6 +29,8 @@ import { mergeProfileWithAuth } from "../../../services/profileMapper";
 export default function ProfileForm() {
   const { user, setUser, isAuthenticated, loading: authLoading } = useAuth();
   const [profileLoading, setProfileLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
+  const [retryKey, setRetryKey] = React.useState(0);
   const [initialProfile, setInitialProfile] = React.useState<
     LocalUser | undefined
   >(undefined);
@@ -43,6 +46,7 @@ export default function ProfileForm() {
 
     let cancelled = false;
     setProfileLoading(true);
+    setLoadError(false);
 
     (async () => {
       try {
@@ -68,6 +72,10 @@ export default function ProfileForm() {
             avatarUrl: user.avatarUrl ?? undefined,
           });
         }
+      } catch {
+        if (!cancelled) {
+          setLoadError(true);
+        }
       } finally {
         if (!cancelled) setProfileLoading(false);
       }
@@ -76,7 +84,7 @@ export default function ProfileForm() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user?.id, setUser]);
+  }, [authLoading, user?.id, setUser, retryKey]);
 
   const {
     form,
@@ -95,6 +103,20 @@ export default function ProfileForm() {
   if (authLoading || profileLoading) {
     return (
       <div className="h-40 animate-pulse rounded-lg bg-gray-light" aria-hidden />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Tapume
+        variant="error"
+        title="Não foi possível carregar seu perfil"
+        description={TAPUME_ERROR_DESCRIPTION}
+        action={{
+          label: "Tentar novamente",
+          onClick: () => setRetryKey((key) => key + 1),
+        }}
+      />
     );
   }
 

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AvailabilityView } from "../view/index.view";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { useWeeklyAvailability } from "../hooks/useWeeklyAvailability";
 import { useSpecificBlocks } from "../hooks/useSpecificBlocks";
 import type { AvailabilityTab } from "../components/AvailabilityTabs";
@@ -35,6 +36,8 @@ export default function AvailabilityController() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AvailabilityTab>("weekly");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [savingRangeId, setSavingRangeId] = useState<string | null>(null);
   const [isCreatingBlock, setIsCreatingBlock] = useState(false);
   const [removingBlockId, setRemovingBlockId] = useState<string | null>(null);
@@ -88,6 +91,8 @@ export default function AvailabilityController() {
     let cancelled = false;
 
     (async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const [week, blocks] = await Promise.all([
           fetchWeeklyAvailabilities(),
@@ -98,7 +103,7 @@ export default function AvailabilityController() {
         specificBlocks.setBlockedList(blocks);
       } catch {
         if (!cancelled) {
-          toast.error("Não foi possível carregar disponibilidade.");
+          setLoadError(true);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -109,7 +114,7 @@ export default function AvailabilityController() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [retryKey]);
 
   const handleToggleDay = async (index: number) => {
     const day = weeklyAvailability.weeklyDays[index];
@@ -313,6 +318,30 @@ export default function AvailabilityController() {
   if (loading) {
     return (
       <div className="h-40 animate-pulse rounded-lg bg-gray-light" aria-hidden />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex w-full flex-col gap-6">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-gray-900 md:text-2xl">
+            Disponibilidade
+          </h1>
+          <p className="text-xs text-gray-500 md:text-sm">
+            Configure os horários e datas disponíveis para atendimento.
+          </p>
+        </div>
+        <Tapume
+          variant="error"
+          title="Não foi possível carregar a disponibilidade"
+          description={TAPUME_ERROR_DESCRIPTION}
+          action={{
+            label: "Tentar novamente",
+            onClick: () => setRetryKey((key) => key + 1),
+          }}
+        />
+      </div>
     );
   }
 

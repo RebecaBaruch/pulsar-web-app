@@ -9,6 +9,7 @@ import {
 import { BlockedDate } from "../../hooks/useSpecificBlocks";
 import { formatDateFriendly } from "@/utils/dateUtils";
 import { CollapsibleSection } from "../CollapsibleSection";
+import Tapume from "@/components/Tapume";
 
 interface BlockedListPanelProps {
   blockedList: BlockedDate[];
@@ -99,11 +100,12 @@ export const BlockedListPanel: React.FC<BlockedListPanelProps> = ({
         </CollapsibleSection>
 
         <CollapsibleSection show={blockedList.length === 0}>
-          <div className="flex flex-col items-center justify-center py-12 text-center h-full">
-            <p className="text-xs text-slate-400 italic">
-              Nenhum bloqueio cadastrado.
-            </p>
-          </div>
+          <Tapume
+            variant="empty"
+            size="compact"
+            title="Nenhum bloqueio cadastrado"
+            description="Quando você criar um bloqueio, ele aparece aqui."
+          />
         </CollapsibleSection>
       </div>
     </div>
