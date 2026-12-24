@@ -1,22 +1,5 @@
 import React from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { Skeleton } from "@/components/Skeleton";
-
-type CalendarDatesLoadingProps = {
-  label?: string;
-};
-
-export function CalendarDatesLoadingBadge({
-  label = "Carregando",
-}: CalendarDatesLoadingProps) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue">
-      <FontAwesomeIcon icon={faSpinner} className="animate-spin" aria-hidden />
-      {label}
-    </span>
-  );
-}
 
 type CalendarDaysSkeletonProps = {
   leadingEmptyCells: number;
@@ -38,8 +21,7 @@ export function CalendarDaysSkeleton({
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const isPast =
-      todayDayOfMonth != null && day < todayDayOfMonth;
+    const isPast = todayDayOfMonth != null && day < todayDayOfMonth;
     const isToday = todayDayOfMonth === day;
 
     if (isPast) {
@@ -73,9 +55,7 @@ export function CalendarDaysSkeleton({
   return (
     <>
       {cells}
-      <div className="sr-only" aria-live="polite">
-        Carregando dias disponíveis neste mês.
-      </div>
+      <span className="sr-only">Atualizando disponibilidade do mês</span>
     </>
   );
 }

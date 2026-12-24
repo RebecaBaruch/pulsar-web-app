@@ -5,12 +5,12 @@ import { RoutesUrls } from "@/utils/enum/routes-url";
 import { buildEvaluationPath } from "@/app/client-user/evaluation/utils/query";
 import { useRouter } from "next/navigation";
 import type { HistoryReviewState } from "@/app/client-user/services/sessionReview";
-import {
-  faCalendar,
-  faCheckCircle,
-  faClock,
-} from "@fortawesome/free-solid-svg-icons";
+import { faCheckCircle } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import SessionListCardLayout, {
+  sessionCardActionShellClass,
+  sessionCardActionsGridClass,
+} from "../SessionListCardLayout";
 
 export type HistorySessionCardProps = {
   sessionId?: string;
@@ -34,10 +34,7 @@ export type HistorySessionCardProps = {
 };
 
 const actionCellClass =
-  "flex min-h-11 min-w-0 flex-1 items-center md:flex-initial";
-
-const actionButtonShellClass =
-  "w-full min-h-11 md:w-auto [&_button]:min-h-11 md:[&_button]:w-auto md:[&_button]:min-w-[7.25rem]";
+  "flex min-h-11 min-w-0 w-full items-center md:w-auto";
 
 function resolveReviewState(props: HistorySessionCardProps): HistoryReviewState {
   if (props.reviewState) return props.reviewState;
@@ -84,7 +81,7 @@ function HistoryReviewActionSlot({
   const unavailableHintId = React.useId();
 
   return (
-    <div className={`${actionCellClass} ${actionButtonShellClass}`}>
+    <div className={`${actionCellClass} ${sessionCardActionShellClass}`}>
       {isDisabled && reviewUnavailableMessage ? (
         <span id={unavailableHintId} className="sr-only">
           {reviewUnavailableMessage}
@@ -120,28 +117,28 @@ function HistorySessionActions({
 
   if (!showReviewSlot) {
     return (
-      <div
-        className={`${actionButtonShellClass} flex w-full justify-stretch md:ml-auto md:w-auto md:justify-end`}
-      >
-        <PrimaryButton
-          text="Nova sessão"
-          color="blue"
-          size="compact"
-          fullWidth
-          onClick={onBookAgain}
-        />
+      <div className={sessionCardActionsGridClass(false)}>
+        <div className={sessionCardActionShellClass}>
+          <PrimaryButton
+            text="Nova sessão"
+            color="blue"
+            size="compact"
+            fullWidth
+            onClick={onBookAgain}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex w-full min-h-11 flex-col gap-2 min-[400px]:flex-row min-[400px]:items-stretch md:ml-auto md:w-auto md:shrink-0 md:items-center md:justify-end">
+    <div className={sessionCardActionsGridClass(true)}>
       <HistoryReviewActionSlot
         reviewState={reviewState}
         reviewUnavailableMessage={reviewUnavailableMessage}
         onReview={onReview}
       />
-      <div className={`${actionCellClass} ${actionButtonShellClass}`}>
+      <div className={`${actionCellClass} ${sessionCardActionShellClass}`}>
         <PrimaryButton
           text="Nova sessão"
           color="blue"
@@ -164,6 +161,7 @@ export default function HistorySessionCard(props: HistorySessionCardProps) {
     specialistId,
     sessionDate,
     sessionTime,
+    sessionStatus,
     reviewUnavailableMessage,
   } = props;
 
@@ -187,61 +185,24 @@ export default function HistorySessionCard(props: HistorySessionCardProps) {
   };
 
   return (
-    <article
-      className="rounded-lg border border-gray-light bg-white p-4 motion-reduce:transition-none"
-      aria-label={`Atendimento com ${specialistName}, ${scheduleSummary}`}
-    >
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-5">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <img
-            src={profilePic}
-            alt=""
-            className="h-10 w-10 shrink-0 rounded-full object-cover"
-          />
-
-          <div className="min-w-0 space-y-2">
-            <div>
-              <h3 className="text-sm font-semibold leading-snug text-gray-darkest md:text-base">
-                {specialistName}
-              </h3>
-              <p className="mt-0.5 text-xs font-light text-gray-dark md:text-sm">
-                {specialistType} • {credentialCode}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1 text-xs font-light text-gray-darkest md:text-sm">
-                <FontAwesomeIcon
-                  icon={faCalendar}
-                  className="text-blue"
-                  size="xs"
-                  aria-hidden
-                />
-                {sessionDate}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-light text-gray-darkest md:text-sm">
-                <FontAwesomeIcon
-                  icon={faClock}
-                  className="text-blue"
-                  size="xs"
-                  aria-hidden
-                />
-                <span>
-                  <span className="sr-only">Horário: </span>
-                  {sessionTime}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-
+    <SessionListCardLayout
+      ariaLabel={`Atendimento com ${specialistName}, ${scheduleSummary}`}
+      sessionStatus={sessionStatus}
+      statusContext="history"
+      profilePic={profilePic}
+      specialistName={specialistName}
+      specialistType={specialistType}
+      credentialCode={credentialCode}
+      sessionDate={sessionDate}
+      sessionTime={sessionTime}
+      actions={
         <HistorySessionActions
           reviewState={reviewState}
           reviewUnavailableMessage={reviewUnavailableMessage}
           onReview={handleReviewClick}
           onBookAgain={handleBookAgain}
         />
-      </div>
-    </article>
+      }
+    />
   );
 }

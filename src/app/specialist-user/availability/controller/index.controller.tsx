@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AvailabilityView } from "../view/index.view";
 import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import { Skeleton } from "@/components/Skeleton";
 import { useWeeklyAvailability } from "../hooks/useWeeklyAvailability";
 import { useSpecificBlocks } from "../hooks/useSpecificBlocks";
 import type { AvailabilityTab } from "../components/AvailabilityTabs";
@@ -317,7 +318,15 @@ export default function AvailabilityController() {
 
   if (loading) {
     return (
-      <div className="h-40 animate-pulse rounded-lg bg-gray-light" aria-hidden />
+      <div
+        className="flex w-full flex-col gap-6"
+        aria-busy="true"
+        aria-label="Carregando disponibilidade"
+      >
+        <Skeleton className="h-8 w-52 rounded-md" />
+        <Skeleton className="h-10 w-64 rounded-md" />
+        <Skeleton className="h-72 w-full rounded-lg" />
+      </div>
     );
   }
 

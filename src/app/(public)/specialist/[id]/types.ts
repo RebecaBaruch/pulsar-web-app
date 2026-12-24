@@ -47,4 +47,5 @@ export interface SpecialistDetailsViewProps {
   reviews: Review[];
   showLoginModal: boolean;
   onCloseLoginModal: () => void;
+  onLoginModalSuccess?: () => void;
 }

@@ -16,6 +16,7 @@ export default function SpecialistDetailsView({
   reviews,
   showLoginModal,
   onCloseLoginModal,
+  onLoginModalSuccess,
 }: SpecialistDetailsViewProps) {
   if (loading || !specialist) {
     return (
@@ -27,7 +28,12 @@ export default function SpecialistDetailsView({
 
   return (
     <>
-      {showLoginModal && <LoginModal onClose={onCloseLoginModal} />}
+      {showLoginModal && (
+        <LoginModal
+          onClose={onCloseLoginModal}
+          onSuccess={onLoginModalSuccess}
+        />
+      )}
       <section className="flex w-full overflow-x-hidden min-h-screen justify-center items-start pt-8">
         <div className="flex flex-col gap-12 w-full max-w-[1000px] mx-auto">
           <div className="w-full flex flex-col md:flex-row items-start justify-between gap-8 md:gap-10">

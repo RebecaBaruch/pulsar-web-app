@@ -2,26 +2,45 @@
 
 import React from "react";
 import { Skeleton } from "@/components/Skeleton";
+import SpecialistCardSkeleton from "../SpecialistCard/Skeleton";
 
-export default function FindSpecialistSkeleton({ length }: { length: number }) {
+const DEFAULT_CARD_COUNT = 6;
+
+type FindSpecialistSkeletonProps = {
+  /** @deprecated use cardCount — kept for callers passing length */
+  length?: number;
+  cardCount?: number;
+};
+
+export default function FindSpecialistSkeleton({
+  length,
+  cardCount,
+}: FindSpecialistSkeletonProps) {
+  const resolvedCount = cardCount ?? length ?? DEFAULT_CARD_COUNT;
+  const count = Math.max(resolvedCount, DEFAULT_CARD_COUNT);
+
   return (
-    <div className="flex flex-col justify-start gap-2 w-full max-w-[1200px] mx-auto px-5 md:px-8 lg:px-0">
-      <div className="flex flex-col justify-start items-start w-full py-6 gap-4">
-        <Skeleton className="w-[45%] h-8 rounded-xl" />
-        <div className="flex flex-row justify-between w-full items-center">
-          <Skeleton className="w-[25%] h-4 rounded-xl" />
-          <div className="flex flex-row items-center gap-4">
-            <Skeleton className="w-28 h-8 rounded-full" />
-            <Skeleton className="w-28 h-8 rounded-full" />
+    <section
+      className="flex min-h-screen w-full items-start justify-center overflow-x-hidden pt-8"
+      aria-busy="true"
+      aria-label="Carregando especialistas"
+    >
+      <div className="mx-auto flex w-full max-w-[1150px] flex-col gap-12">
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-8 w-[min(100%,22rem)] rounded-md" />
+
+          <div className="flex w-full flex-col justify-between gap-4 md:flex-row md:items-center">
+            <Skeleton className="h-4 w-28 rounded-md" />
+            <Skeleton className="h-10 w-full rounded-md md:w-80" />
           </div>
         </div>
-      </div>
 
-      <div className="w-full mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {Array.from({ length }).map((_, i) => (
-          <Skeleton key={i} className="w-full h-64" />
-        ))}
+        <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: count }).map((_, index) => (
+            <SpecialistCardSkeleton key={`specialist-skeleton-${index}`} />
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -11,11 +11,15 @@ import { faClose } from "@fortawesome/free-solid-svg-icons";
 
 interface LoginModalProps {
   onClose: () => void;
+  onSuccess?: () => void;
 }
 
-export default function LoginModal({ onClose }: LoginModalProps) {
+export default function LoginModal({ onClose, onSuccess }: LoginModalProps) {
   const { login, loading, error } = useLogin({
-    onSuccess: onClose,
+    onSuccess: () => {
+      onSuccess?.();
+      onClose();
+    },
     redirectOnSuccess: false,
   });
 
