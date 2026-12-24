@@ -170,6 +170,36 @@ export type ScheduleSessionResponse = {
   endTime: string;
 };
 
+export type BookingAttemptStatus =
+  | "PENDING_PAYMENT"
+  | "CONSUMED"
+  | "EXPIRED"
+  | "CANCELLED";
+
+export type BookingAttemptPaymentStatus =
+  | "CREATED"
+  | "PENDING"
+  | "PAID"
+  | string;
+
+/** `POST /api/booking-attempts` */
+export type CreateBookingAttemptRequest = {
+  specialistId: string;
+  startAt: string;
+  endAt: string;
+  paymentMethod: PaymentMethodBackend;
+};
+
+export type BookingAttemptResponse = {
+  bookingAttemptId: string;
+  paymentId: string;
+  sessionId: string | null;
+  status: BookingAttemptStatus;
+  paymentStatus: BookingAttemptPaymentStatus;
+  paymentUrl: string | null;
+  expiresAt: string;
+};
+
 /** `POST /api/auth/register` — cadastro de cliente (Java). */
 export type BackendRegistrationAddress = {
   street: string;
