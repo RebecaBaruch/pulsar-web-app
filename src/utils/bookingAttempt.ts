@@ -28,6 +28,29 @@ export function isBookingPaymentUrlReady(
   return Boolean(attempt.paymentUrl?.trim());
 }
 
+/** Cliente ainda precisa concluir o pagamento no gateway (Asaas). */
+export function isBookingAwaitingGatewayPayment(
+  attempt: BookingAttemptResponse,
+): boolean {
+  if (isBookingAttemptFailed(attempt) || isBookingConfirmed(attempt)) {
+    return false;
+  }
+  if (attempt.paymentStatus === "PAID") {
+    return false;
+  }
+  return attempt.status === "PENDING_PAYMENT";
+}
+
+/** Redireciona o navegador para o checkout do Asaas quando houver URL. */
+export function redirectToBookingPaymentUrl(
+  paymentUrl: string | null | undefined,
+): boolean {
+  const url = paymentUrl?.trim();
+  if (!url) return false;
+  window.location.href = url;
+  return true;
+}
+
 export function isBookingConfirmed(
   attempt: BookingAttemptResponse,
 ): boolean {
