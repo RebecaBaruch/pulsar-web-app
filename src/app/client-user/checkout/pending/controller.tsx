@@ -11,6 +11,7 @@ import {
 } from "@/components/ClientPage";
 import {
   clearPendingBookingStorage,
+  isBookingAwaitingGatewayPayment,
   isBookingPaymentBeingPrepared,
   isBookingConfirmed,
   isBookingAttemptFailed,
@@ -63,11 +64,13 @@ export default function CheckoutPendingController() {
           );
         }
 
-        if (isBookingPaymentBeingPrepared(current)) {
-          setStatusText("Preparando link de pagamento…");
-          current = await waitForBookingPaymentUrl(attemptId, {
-            signal: abort.signal,
-          });
+        if (isBookingAwaitingGatewayPayment(current)) {
+          if (isBookingPaymentBeingPrepared(current)) {
+            setStatusText("Preparando link de pagamento…");
+            current = await waitForBookingPaymentUrl(attemptId, {
+              signal: abort.signal,
+            });
+          }
           if (redirectToBookingPaymentUrl(current.paymentUrl)) {
             return;
           }

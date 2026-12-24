@@ -28,7 +28,7 @@ export function isBookingPaymentUrlReady(
   return Boolean(attempt.paymentUrl?.trim());
 }
 
-/** Cliente ainda precisa concluir o pagamento no gateway (Asaas). */
+/** Tentativa ativa aguardando pagamento (antes da sessão existir). */
 export function isBookingAwaitingGatewayPayment(
   attempt: BookingAttemptResponse,
 ): boolean {
@@ -39,6 +39,16 @@ export function isBookingAwaitingGatewayPayment(
     return false;
   }
   return attempt.status === "PENDING_PAYMENT";
+}
+
+/** Backend ainda está gerando a cobrança no Asaas (`paymentUrl` pode vir depois). */
+export function isBookingPaymentBeingPrepared(
+  attempt: BookingAttemptResponse,
+): boolean {
+  return (
+    isBookingAwaitingGatewayPayment(attempt) &&
+    attempt.paymentStatus === "CREATED"
+  );
 }
 
 /** Redireciona o navegador para o checkout do Asaas quando houver URL. */

@@ -211,10 +211,7 @@ function CheckoutControllerInner() {
           return;
         }
 
-        if (
-          attempt.paymentStatus === "PAID" ||
-          (attempt.paymentStatus === "PENDING" && attempt.sessionId)
-        ) {
+        if (attempt.paymentStatus === "PAID") {
           router.replace("/client-user/checkout/pending");
           return;
         }
