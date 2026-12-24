@@ -7,11 +7,7 @@ import AppointmentResume, {
 import BenefitCheck from "../components/BenefitCheck";
 import CheckoutCard from "../components/CheckoutCard";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
-import {
-  ClientPageHeader,
-  ClientPageShell,
-  clientCardClass,
-} from "@/components/ClientPage";
+import { ClientPageHeader, ClientPageShell } from "@/components/ClientPage";
 import PaymentOptions, { PaymentMethod } from "../components/PaymentOptions";
 
 type CheckoutViewProps = {
@@ -27,13 +23,15 @@ export default function CheckoutView({
   price,
   onPaymentClick,
   submitting,
-  payButtonLabel = "Ir para o pagamento",
+  payButtonLabel,
   paymentMethod,
   onPaymentMethodChange,
 }: CheckoutViewProps & {
   paymentMethod: PaymentMethod;
   onPaymentMethodChange: (value: PaymentMethod) => void;
 }) {
+  const buttonLabel =
+    payButtonLabel ?? (submitting ? "Processando…" : "Ir para o pagamento");
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (onPaymentClick && !submitting) onPaymentClick();
@@ -60,16 +58,15 @@ export default function CheckoutView({
             <PaymentOptions
               value={paymentMethod}
               onChange={onPaymentMethodChange}
+              disabled={submitting}
             />
           </div>
 
-          <div
-            className={`flex w-full flex-col gap-4 md:p-6 ${clientCardClass}`}
-          >
+          <div className="flex w-full min-w-0 flex-col gap-4 md:rounded-lg md:border md:border-gray-light md:bg-white md:p-6">
             <BenefitCheck />
             <CheckoutCard price={price} />
             <PrimaryButton
-              text={payButtonLabel}
+              text={buttonLabel}
               type="submit"
               isDisabled={submitting}
             />

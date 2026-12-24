@@ -9,13 +9,14 @@ import SessionMoreActionsMenu from "@/components/SessionMoreActionsMenu";
 import {
   faCalendar,
   faCalendarDays,
-  faCircleCheck,
   faClock,
   faMessage,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { contactWhatsappUtil } from "@/utils/contact-whatsapp";
-import { normalizeSessionStatus } from "@/app/client-user/services/sessionReview";
+import SessionStatusBadge, {
+  isSessionAwaitingPayment,
+} from "@/components/SessionStatusBadge";
 
 type NextSessionHeaderProps = {
   profilePictureUrl?: string;
@@ -39,37 +40,6 @@ function formatDaysUntil(daysCount: number): string {
   return `Em ${daysCount} dias`;
 }
 
-function SessionStatusBadge({ status }: { status?: string }) {
-  const normalized = normalizeSessionStatus(status);
-
-  if (normalized === "AWAITING_PAYMENT") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-        Aguardando pagamento
-      </span>
-    );
-  }
-
-  if (normalized === "SCHEDULING") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue">
-        Agendando
-      </span>
-    );
-  }
-
-  if (normalized === "CONFIRMED" || !status) {
-    return null;
-  }
-
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
-      <FontAwesomeIcon icon={faCircleCheck} className="text-[0.7rem]" />
-      Confirmada
-    </span>
-  );
-}
-
 export default function NextSessionHeader({
   profilePictureUrl,
   name,
@@ -86,8 +56,11 @@ export default function NextSessionHeader({
   cancelling = false,
 }: NextSessionHeaderProps) {
   const firstName = name ? name.trim().split(" ")[0] : "";
+  const awaitingPayment = isSessionAwaitingPayment(sessionStatus);
   const showMoreActions = Boolean(
-    sessionId && (onCancelSession || onRescheduleSession),
+    sessionId &&
+      !awaitingPayment &&
+      (onCancelSession || onRescheduleSession),
   );
 
   const moreActionsItems = React.useMemo(() => {

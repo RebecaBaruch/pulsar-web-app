@@ -8,7 +8,7 @@ import { HistorySessionCardProps } from "../components/HistorySessionsList/Histo
 import {
   ClientUserApiError,
   cancelClientSession,
-  fetchClientSessions,
+  fetchClientSessionsWithPaymentCheck,
 } from "../../services/clientUserApi";
 import { useAuth } from "@/auth/useAuth";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,7 @@ export default function SessionsController() {
     (async () => {
       setLoading(true);
       try {
-        const data = await fetchClientSessions();
+        const data = await fetchClientSessionsWithPaymentCheck();
         if (cancelled) return;
         setLoadError(null);
         setNextSessions(data.nextSessions);
@@ -98,7 +98,7 @@ export default function SessionsController() {
   }, []);
 
   const loadSessions = React.useCallback(async () => {
-    const data = await fetchClientSessions();
+    const data = await fetchClientSessionsWithPaymentCheck();
     setLoadError(null);
     setNextSessions(data.nextSessions);
     setHistorySessions(data.historySessions);

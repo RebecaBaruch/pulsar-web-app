@@ -7,6 +7,7 @@ import SpecialistHeader from "@/components/SpecialistHeader";
 import NotificationBell from "@/components/NotificationBell";
 import { useAuth } from "@/auth/useAuth";
 import { RoutesUrls } from "@/utils/enum/routes-url";
+import { Skeleton } from "@/components/Skeleton";
 
 export default function SpecialistLayout({
   children,
@@ -22,7 +23,23 @@ export default function SpecialistLayout({
     }
   }, [user, loading, router]);
 
-  if (loading || !user || user.role !== "SPECIALIST") {
+  if (loading) {
+    return (
+      <div className="flex h-screen flex-col overflow-hidden bg-gray-50 lg:flex-row">
+        <Skeleton className="h-16 w-full rounded-none lg:h-screen lg:w-52" />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <Skeleton className="h-16 w-full rounded-none" />
+          <main className="flex flex-1 flex-col gap-6 bg-white p-4 lg:p-8">
+            <Skeleton className="h-8 w-48 rounded-md" />
+            <Skeleton className="h-40 w-full rounded-lg" />
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || user.role !== "SPECIALIST") {
     return null;
   }
   return (

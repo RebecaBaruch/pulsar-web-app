@@ -4,7 +4,7 @@ import FindSpecialistSkeleton from "./components/FindSpecialistSkeleton";
 
 export default function FindSpecialistPage() {
   return (
-    <Suspense fallback={<FindSpecialistSkeleton length={6} />}>
+    <Suspense fallback={<FindSpecialistSkeleton />}>
       <FindSpecialistController />
     </Suspense>
   );

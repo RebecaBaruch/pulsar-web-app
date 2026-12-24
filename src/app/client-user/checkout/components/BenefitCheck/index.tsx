@@ -9,7 +9,7 @@ export default function BenefitCheck() {
   return (
     <div className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">Benefício corporativo</h2>
-      <div className={`${clientCardClass} p-3 text-gray-darkest`}>
+      <div className={`${clientCardClass} w-full min-w-0 p-3 text-gray-darkest`}>
         <p className="text-xs leading-snug text-gray-dark">
           <span className="block">
             Com benefício no{" "}

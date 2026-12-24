@@ -9,6 +9,7 @@ export type PaymentMethod = "pix" | "card" | "boleto";
 type PaymentOptionsProps = {
   value: PaymentMethod;
   onChange: (value: PaymentMethod) => void;
+  disabled?: boolean;
 };
 
 const paymentOptions = [
@@ -29,15 +30,24 @@ const paymentOptions = [
   },
 ];
 
-const PaymentOptions: React.FC<PaymentOptionsProps> = ({ value, onChange }) => {
+const PaymentOptions: React.FC<PaymentOptionsProps> = ({
+  value,
+  onChange,
+  disabled = false,
+}) => {
   return (
     <div className="flex flex-col gap-4">
       <span className="block font-medium text-sm">Forma de pagamento</span>
-      <div className={`${clientCardClass} flex flex-col gap-4 p-4`}>
+      <fieldset
+        className={`${clientCardClass} flex flex-col gap-4 border-0 p-4 m-0`}
+        disabled={disabled}
+      >
         {paymentOptions.map((option) => (
           <label
             key={option.value}
-            className="flex items-center gap-4 rounded cursor-pointer hover:bg-gray-50 transition border border-transparent"
+            className={`flex items-center gap-4 rounded border border-transparent transition ${
+              disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-gray-50"
+            }`}
           >
             <div className="p-1 px-2 bg-gray-lightest rounded-lg">{option.icon}</div>
             <span className="flex-1 text-sm text-gray-darkest">{option.label}</span>
@@ -60,7 +70,7 @@ const PaymentOptions: React.FC<PaymentOptionsProps> = ({ value, onChange }) => {
             </span>
           </label>
         ))}
-      </div>
+      </fieldset>
     </div>
   );
 };

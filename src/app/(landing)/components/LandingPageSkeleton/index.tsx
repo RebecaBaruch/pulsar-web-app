@@ -3,16 +3,16 @@ import { Skeleton } from "@/components/Skeleton";
 
 export default function LandingPageSkeleton() {
   return (
-    <div className="overflow-x-hidden bg-white">
-      <section className="w-full max-w-[1280px] mx-auto px-4 py-10 lg:px-16 lg:py-[32px]">
-        <Skeleton className="p-6 py-12 lg:p-18 h-[70dvh] max-w-[1440px]" />
-        <div className="flex flex-col md:flex-row gap-16 space-between w-full mt-[32px] md:mt-[64px]">
-          <Skeleton className="w-full h-120" />
-          <div className="flex flex-col gap-4 w-full">
-            <Skeleton className="w-full h-10" />
-            <Skeleton className="w-full h-2" />
-            <Skeleton className="w-full h-2" />
-          </div>
+    <div
+      className="overflow-x-hidden bg-white"
+      aria-busy="true"
+      aria-label="Carregando"
+    >
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-10 lg:px-16 lg:py-8">
+        <Skeleton className="h-[70dvh] w-full rounded-lg" />
+        <div className="mt-8 flex w-full flex-col gap-8 md:mt-16 md:flex-row md:gap-16">
+          <Skeleton className="h-80 w-full rounded-lg" />
+          <Skeleton className="h-80 w-full rounded-lg" />
         </div>
       </section>
     </div>
