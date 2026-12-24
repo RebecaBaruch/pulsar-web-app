@@ -1,6 +1,7 @@
 "use client";
 
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
+import { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React from "react";
@@ -10,8 +11,7 @@ type NextSessionLoadErrorHeaderProps = {
   detail?: string;
 };
 
-const DEFAULT_DETAIL =
-  "Tente novamente em instantes. Se o problema continuar, entre em contato com o suporte.";
+const DEFAULT_DETAIL = TAPUME_ERROR_DESCRIPTION;
 
 export default function NextSessionLoadErrorHeader({
   onRetry,

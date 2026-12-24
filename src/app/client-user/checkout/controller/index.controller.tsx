@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import CheckoutView from "../view/index.view";
 import CheckoutSkeleton from "../components/CheckoutSkeleton";
+import Tapume from "@/components/Tapume";
+import { ClientPageShell } from "@/components/ClientPage";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 import { PaymentMethod } from "../components/PaymentOptions";
 import { useBooking } from "@/context/BookingContext";
 import { buildSessionWindow } from "@/utils/sessionSchedule";
@@ -234,9 +237,18 @@ function CheckoutControllerInner() {
 
   if (!appointmentDetails) {
     return (
-      <div className="p-8 text-center text-gray-dark">
-        Especialista não encontrado ou dados do agendamento ausentes.
-      </div>
+      <ClientPageShell>
+        <Tapume
+          variant="empty"
+          size="page"
+          title="Dados do agendamento ausentes"
+          description="Selecione um horário com o especialista para continuar o checkout."
+          action={{
+            label: "Encontrar especialista",
+            href: RoutesUrls.FIND_SPECIALIST,
+          }}
+        />
+      </ClientPageShell>
     );
   }
 

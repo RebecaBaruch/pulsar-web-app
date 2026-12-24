@@ -6,11 +6,11 @@ import { faStar } from "@fortawesome/free-solid-svg-icons";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SecondaryButton from "@/components/Buttons/SecondaryButton";
 import {
-  ClientCard,
   ClientPageHeader,
   ClientPageShell,
   clientCardClass,
 } from "@/components/ClientPage";
+import Tapume from "@/components/Tapume";
 import TextareaField from "@/components/TextareaField";
 import SpecialistSummary from "../components/SpecialistSummary";
 import StarRating from "../components/StarRating";
@@ -44,6 +44,22 @@ export default function EvaluationView({
     onSubmit({ rating, comment: comment.trim() });
   };
 
+  if (!specialist) {
+    return (
+      <ClientPageShell width="narrow">
+        <Tapume
+          variant="empty"
+          title="Não encontramos a sessão para avaliar"
+          description="Abra a avaliação a partir da notificação no sino para continuar."
+          action={{
+            label: "Voltar para a home",
+            onClick: onGoHome,
+          }}
+        />
+      </ClientPageShell>
+    );
+  }
+
   return (
     <ClientPageShell width="narrow">
       <div className="flex flex-col gap-3">
@@ -59,52 +75,42 @@ export default function EvaluationView({
         />
       </div>
 
-        {!specialist ? (
-          <ClientCard className="flex flex-col gap-4 p-5">
-            <p className="text-sm text-gray">
-              Não encontramos a sessão para avaliar. Abra a avaliação a partir
-              da notificação no sino.
-            </p>
-            <PrimaryButton text="Voltar para a home" onClick={onGoHome} />
-          </ClientCard>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            className={`${clientCardClass} flex flex-col gap-6 p-4 sm:p-5`}
-          >
-            <SpecialistSummary specialist={specialist} />
+      <form
+        onSubmit={handleSubmit}
+        className={`${clientCardClass} flex flex-col gap-6 p-4 sm:p-5`}
+      >
+        <SpecialistSummary specialist={specialist} />
 
-            <StarRating value={rating} onChange={setRating} />
+        <StarRating value={rating} onChange={setRating} />
 
-            <TextareaField
-              label="Como foi a sua experiência? (Opcional)"
-              placeholder="Descreva aqui"
-              value={comment}
-              onChange={setComment}
-              maxLength={EVALUATION_COMMENT_MAX_LENGTH}
-              rows={4}
-              enableRichText={false}
+        <TextareaField
+          label="Como foi a sua experiência? (Opcional)"
+          placeholder="Descreva aqui"
+          value={comment}
+          onChange={setComment}
+          maxLength={EVALUATION_COMMENT_MAX_LENGTH}
+          rows={4}
+          enableRichText={false}
+        />
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-40">
+            <SecondaryButton
+              text="Cancelar"
+              onClick={onCancel}
+              isDisabled={submitting}
             />
-
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="w-full sm:w-40">
-                <SecondaryButton
-                  text="Cancelar"
-                  onClick={onCancel}
-                  isDisabled={submitting}
-                />
-              </div>
-              <div className="w-full sm:w-48">
-                <PrimaryButton
-                  type="submit"
-                  text={submitting ? "Enviando..." : "Avaliar"}
-                  icon={faStar}
-                  isDisabled={rating === 0 || submitting}
-                />
-              </div>
-            </div>
-          </form>
-        )}
+          </div>
+          <div className="w-full sm:w-48">
+            <PrimaryButton
+              type="submit"
+              text={submitting ? "Enviando..." : "Avaliar"}
+              icon={faStar}
+              isDisabled={rating === 0 || submitting}
+            />
+          </div>
+        </div>
+      </form>
     </ClientPageShell>
   );
 }

@@ -33,9 +33,9 @@ import {
   SESSION_CANCEL_SUCCESS_MESSAGE,
   sessionCancelErrorMessage,
 } from "../../services/clientUserMessages";
+import { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 
-const LOAD_ERROR_FALLBACK =
-  "Tente novamente em instantes. Se o problema continuar, entre em contato com o suporte.";
+const LOAD_ERROR_FALLBACK = TAPUME_ERROR_DESCRIPTION;
 
 /** Listagem indisponível no backend: na home tratamos como “sem próxima sessão”. */
 function isSessionsListUnavailable(error: unknown): boolean {
