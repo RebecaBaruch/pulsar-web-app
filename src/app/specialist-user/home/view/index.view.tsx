@@ -2,6 +2,8 @@
 
 import React from "react";
 import NextSessionHeader from "@/components/NextSessionHeader";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 import { TodayAgenda, TodayAgendaData } from "../components/TodayAgenda";
 import { WeeklyOverview, WeeklyOverviewData } from "../components/WeeklyOverview";
 import type { SpecialistNextSession } from "../../services/specialistApi";
@@ -12,6 +14,8 @@ export type HomeViewProps = {
   todayAgendaData: TodayAgendaData;
   weeklyOverviewData: WeeklyOverviewData;
   nextSession: SpecialistNextSession | null;
+  loadError?: boolean;
+  onRetry?: () => void;
 };
 
 export default function HomeView({
@@ -20,6 +24,8 @@ export default function HomeView({
   todayAgendaData,
   weeklyOverviewData,
   nextSession,
+  loadError = false,
+  onRetry,
 }: HomeViewProps) {
   return (
     <div className="flex flex-col w-full gap-6">
@@ -32,26 +38,47 @@ export default function HomeView({
         </p>
       </div>
 
-      {nextSession ? (
-        <NextSessionHeader
-          profilePictureUrl={nextSession.profilePictureUrl}
-          name={nextSession.name}
-          description={nextSession.description}
-          phoneNumber={nextSession.phoneNumber}
-          daysCount={nextSession.daysCount}
-          sessionDate={nextSession.sessionDate}
-          sessionTime={nextSession.sessionTime}
+      {loadError ? (
+        <Tapume
+          variant="error"
+          title="Não foi possível carregar o resumo da agenda"
+          description={TAPUME_ERROR_DESCRIPTION}
+          action={
+            onRetry
+              ? { label: "Tentar novamente", onClick: onRetry }
+              : undefined
+          }
         />
       ) : (
-        <section className="rounded-lg border border-gray-100 bg-gray-50 p-6 text-sm text-gray-600">
-          Nenhuma sessão agendada para os próximos dias.
-        </section>
-      )}
+        <>
+          {nextSession ? (
+            <NextSessionHeader
+              profilePictureUrl={nextSession.profilePictureUrl}
+              name={nextSession.name}
+              description={nextSession.description}
+              phoneNumber={nextSession.phoneNumber}
+              daysCount={nextSession.daysCount}
+              sessionDate={nextSession.sessionDate}
+              sessionTime={nextSession.sessionTime}
+            />
+          ) : (
+            <Tapume
+              variant="empty"
+              title="Nenhuma sessão agendada"
+              description="Quando houver atendimentos, sua próxima sessão aparece aqui."
+              action={{
+                label: "Ver agenda",
+                href: RoutesUrls.SPECIALIST_SCHEDULE,
+              }}
+            />
+          )}
 
-      <div className="flex flex-col md:flex-row gap-4">
-        <TodayAgenda data={todayAgendaData} />
-        <WeeklyOverview data={weeklyOverviewData} />
-      </div>
+          <div className="flex flex-col md:flex-row gap-4">
+            <TodayAgenda data={todayAgendaData} />
+            <WeeklyOverview data={weeklyOverviewData} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

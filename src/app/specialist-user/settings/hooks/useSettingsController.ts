@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 import { useAuth } from "@/auth/useAuth";
 import { SettingsTabType } from "../components/SettingsTabs";
 import { ProfileFormData } from "./useProfileForm";
@@ -40,11 +39,15 @@ export const useSettingsController = () => {
   const [profileDetailsData, setProfileDetailsData] =
     useState<ProfileDetailsData>(emptyDetails);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const data = await fetchSpecialistSettings();
         if (cancelled) return;
@@ -52,7 +55,7 @@ export const useSettingsController = () => {
         setProfileDetailsData(data.details);
       } catch {
         if (!cancelled) {
-          toast.error("Não foi possível carregar suas configurações.");
+          setLoadError(true);
           if (user) {
             setProfileData((prev) => ({
               ...prev,
@@ -70,7 +73,7 @@ export const useSettingsController = () => {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, retryKey]);
 
   const onProfileSaved = useCallback((data: ProfileFormData) => {
     setProfileData(data);
@@ -86,6 +89,8 @@ export const useSettingsController = () => {
     profileData,
     profileDetailsData,
     loading,
+    loadError,
+    onRetry: () => setRetryKey((key) => key + 1),
     onProfileSaved,
     onDetailsSaved,
   };
