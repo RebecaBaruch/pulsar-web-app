@@ -3,6 +3,8 @@
 import React from "react";
 import { toast } from "sonner";
 import SpecialistDetailsView from "../view/index.view";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 import { useAuth } from "@/auth/useAuth";
 import { useParams, useRouter } from "next/navigation";
 import type { Review } from "../types";
@@ -29,6 +31,8 @@ function SpecialistDetailsControllerInner() {
   const router = useRouter();
   const specialistId = params?.id as string;
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
+  const [retryKey, setRetryKey] = React.useState(0);
   const [specialist, setSpecialist] = React.useState<SpecialistType | null>(
     null,
   );
@@ -49,12 +53,15 @@ function SpecialistDetailsControllerInner() {
     let cancelled = false;
 
     (async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const details = await fetchSpecialistById(specialistId);
         if (!cancelled) setSpecialist(details);
       } catch {
         if (!cancelled) {
-          toast.error("Não foi possível carregar o especialista.");
+          setLoadError(true);
+          setSpecialist(null);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -64,7 +71,7 @@ function SpecialistDetailsControllerInner() {
     return () => {
       cancelled = true;
     };
-  }, [specialistId]);
+  }, [specialistId, retryKey]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -211,7 +218,35 @@ function SpecialistDetailsControllerInner() {
   };
 
   if (!specialist && !loading) {
-    return <div>Especialista não encontrado</div>;
+    return (
+      <div className="flex w-full items-center justify-center py-16">
+        <div className="w-full max-w-[560px]">
+          {loadError ? (
+            <Tapume
+              variant="error"
+              size="page"
+              title="Não foi possível carregar este especialista"
+              description={TAPUME_ERROR_DESCRIPTION}
+              action={{
+                label: "Tentar novamente",
+                onClick: () => setRetryKey((key) => key + 1),
+              }}
+            />
+          ) : (
+            <Tapume
+              variant="notFound"
+              size="page"
+              title="Especialista não encontrado"
+              description="Esse perfil pode ter sido removido. Veja outros profissionais disponíveis."
+              action={{
+                label: "Ver especialistas",
+                href: RoutesUrls.FIND_SPECIALIST,
+              }}
+            />
+          )}
+        </div>
+      </div>
+    );
   }
 
   const specialistForView =
