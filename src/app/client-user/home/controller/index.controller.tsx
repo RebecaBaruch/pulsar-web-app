@@ -9,9 +9,22 @@ import { toast } from "sonner";
 import {
   ClientUserApiError,
   cancelClientSession,
+  fetchBookingAttempt,
   fetchClientSessions,
 } from "../../services/clientUserApi";
+import { pickHomeNextSession } from "../../services/sessionMappers";
 import type { NextSessionCardProps } from "../../sessions/components/NextSessionsList/NextSessionCard";
+import type { PendingBookingBannerProps } from "../components/PendingBookingBanner";
+import type { BookingAttemptResponse } from "@/types/backend";
+import {
+  clearPendingBookingStorage,
+  isBookingAttemptFailed,
+  isBookingConfirmed,
+  nextPollDelayMs,
+  readPendingBookingAttemptId,
+  readPendingBookingSnapshot,
+  sleep,
+} from "@/utils/bookingAttempt";
 import { daysUntil } from "@/utils/sessionSchedule";
 import { getFirstName } from "@/utils/timeGreeting";
 import { contactWhatsappUtil } from "@/utils/contact-whatsapp";
@@ -29,6 +42,30 @@ function isSessionsListUnavailable(error: unknown): boolean {
   return error instanceof ClientUserApiError && error.status === 503;
 }
 
+function buildPendingBookingProps(
+  attempt: BookingAttemptResponse,
+): PendingBookingBannerProps | null {
+  const snapshot = readPendingBookingSnapshot();
+  const sessionDate = snapshot?.appointmentDate
+    ? new Date(snapshot.appointmentDate).toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "long",
+      })
+    : "—";
+
+  return {
+    specialistName: snapshot?.specialistName ?? "Especialista",
+    specialistRole: snapshot?.specialistRole,
+    profilePictureUrl: snapshot?.specialistPhotoUrl,
+    sessionDate,
+    sessionTime: snapshot?.appointmentTime ?? "—",
+    timeZoneLabel: snapshot?.timeZone,
+    phase: attempt.paymentStatus === "PAID" ? "confirming" : "payment",
+    paymentUrl: attempt.paymentUrl,
+    expiresAt: attempt.expiresAt,
+  };
+}
+
 export default function HomeController() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -39,6 +76,8 @@ export default function HomeController() {
   const [retryCount, setRetryCount] = React.useState(0);
   const [nextSession, setNextSession] =
     React.useState<NextSessionCardProps | null>(null);
+  const [pendingBooking, setPendingBooking] =
+    React.useState<PendingBookingBannerProps | null>(null);
   const [cancellingSessionId, setCancellingSessionId] = React.useState<
     string | null
   >(null);
@@ -66,7 +105,7 @@ export default function HomeController() {
         const data = await fetchClientSessions();
         if (cancelled) return;
         setSessionsLoadError(null);
-        setNextSession(data.nextSessions[0] ?? null);
+        setNextSession(pickHomeNextSession(data.nextSessions));
       } catch (error) {
         if (cancelled) return;
         if (
@@ -95,6 +134,67 @@ export default function HomeController() {
     };
   }, [loading, user, retryCount]);
 
+  React.useEffect(() => {
+    if (loading || !user) return;
+
+    const attemptId = readPendingBookingAttemptId();
+    if (!attemptId) {
+      setPendingBooking(null);
+      return;
+    }
+
+    let cancelled = false;
+    let pollIndex = 0;
+
+    const syncAttempt = async () => {
+      try {
+        const attempt = await fetchBookingAttempt(attemptId);
+        if (cancelled) return;
+
+        if (isBookingConfirmed(attempt)) {
+          clearPendingBookingStorage();
+          setPendingBooking(null);
+          toast.success("Agendamento confirmado!");
+          const data = await fetchClientSessions();
+          setSessionsLoadError(null);
+          setNextSession(pickHomeNextSession(data.nextSessions));
+          return;
+        }
+
+        if (isBookingAttemptFailed(attempt)) {
+          clearPendingBookingStorage();
+          setPendingBooking(null);
+          return;
+        }
+
+        setPendingBooking(buildPendingBookingProps(attempt));
+      } catch {
+        if (!cancelled) setPendingBooking(null);
+      }
+    };
+
+    void syncAttempt();
+
+    const loop = async () => {
+      while (!cancelled) {
+        await sleep(nextPollDelayMs(pollIndex));
+        pollIndex += 1;
+        if (cancelled) break;
+        await syncAttempt();
+      }
+    };
+
+    void loop();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, user, retryCount]);
+
+  const handlePendingBookingAction = React.useCallback(() => {
+    router.push("/client-user/checkout/pending");
+  }, [router]);
+
   const handleRetrySessions = React.useCallback(() => {
     setSessionsLoadError(null);
     setRetryCount((n) => n + 1);
@@ -103,7 +203,7 @@ export default function HomeController() {
   const reloadNextSession = React.useCallback(async () => {
     const data = await fetchClientSessions();
     setSessionsLoadError(null);
-    setNextSession(data.nextSessions[0] ?? null);
+    setNextSession(pickHomeNextSession(data.nextSessions));
   }, []);
 
   const handleRescheduleSession = React.useCallback(
@@ -182,6 +282,8 @@ export default function HomeController() {
         sessionsLoadError={sessionsLoadError}
         onRetrySessions={handleRetrySessions}
         nextSession={nextSessionMeta}
+        pendingBooking={pendingBooking}
+        onPendingBookingAction={handlePendingBookingAction}
         onCancelSession={handleCancelSession}
         onRescheduleSession={handleRescheduleSession}
         cancellingSessionId={cancellingSessionId}
