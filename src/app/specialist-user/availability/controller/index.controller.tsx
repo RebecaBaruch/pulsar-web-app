@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AvailabilityView } from "../view/index.view";
-import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import { Skeleton } from "@/components/Skeleton";
 import { useWeeklyAvailability } from "../hooks/useWeeklyAvailability";
 import { useSpecificBlocks } from "../hooks/useSpecificBlocks";
@@ -341,15 +341,21 @@ export default function AvailabilityController() {
             Configure os horários e datas disponíveis para atendimento.
           </p>
         </div>
-        <Tapume
-          variant="error"
-          title="Não foi possível carregar a disponibilidade"
-          description={TAPUME_ERROR_DESCRIPTION}
-          action={{
-            label: "Tentar novamente",
-            onClick: () => setRetryKey((key) => key + 1),
-          }}
-        />
+        <section className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
+          <p className="font-medium text-gray-darkest">
+            Não foi possível carregar a disponibilidade
+          </p>
+          <p className="mt-2 text-sm text-gray-600">
+            Tente novamente em instantes. Se o problema continuar, entre em contato
+            com o suporte.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <PrimaryButton
+              text="Tentar novamente"
+              onClick={() => setRetryKey((key) => key + 1)}
+            />
+          </div>
+        </section>
       </div>
     );
   }

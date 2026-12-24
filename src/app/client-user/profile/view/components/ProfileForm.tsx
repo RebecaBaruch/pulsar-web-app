@@ -20,7 +20,6 @@ import LinkButton from "@/components/LinkButton";
 import SelectInput from "@/components/SelectInput";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import SecondaryButton from "@/components/Buttons/SecondaryButton";
-import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { Skeleton } from "@/components/Skeleton";
 import { relationshipDegreeOptions } from "@/utils/relate-degree-values";
 import { RoutesUrls } from "@/utils/enum/routes-url";
@@ -113,15 +112,21 @@ export default function ProfileForm() {
 
   if (loadError) {
     return (
-      <Tapume
-        variant="error"
-        title="Não foi possível carregar seu perfil"
-        description={TAPUME_ERROR_DESCRIPTION}
-        action={{
-          label: "Tentar novamente",
-          onClick: () => setRetryKey((key) => key + 1),
-        }}
-      />
+      <section className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
+        <p className="font-medium text-gray-darkest">
+          Não foi possível carregar seu perfil
+        </p>
+        <p className="mt-2 text-sm text-gray-600">
+          Tente novamente em instantes. Se o problema continuar, entre em contato
+          com o suporte.
+        </p>
+        <div className="mt-4 flex justify-center">
+          <PrimaryButton
+            text="Tentar novamente"
+            onClick={() => setRetryKey((key) => key + 1)}
+          />
+        </div>
+      </section>
     );
   }
 

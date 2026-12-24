@@ -2,7 +2,7 @@
 
 import React from "react";
 import NextSessionHeader from "@/components/NextSessionHeader";
-import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import { TodayAgenda, TodayAgendaData } from "../components/TodayAgenda";
 import NoNextSessionBanner from "../components/NoNextSessionBanner";
 import { WeeklyOverview, WeeklyOverviewData } from "../components/WeeklyOverview";
@@ -39,16 +39,20 @@ export default function HomeView({
       </div>
 
       {loadError ? (
-        <Tapume
-          variant="error"
-          title="Não foi possível carregar o resumo da agenda"
-          description={TAPUME_ERROR_DESCRIPTION}
-          action={
-            onRetry
-              ? { label: "Tentar novamente", onClick: onRetry }
-              : undefined
-          }
-        />
+        <section className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
+          <p className="font-medium text-gray-darkest">
+            Não foi possível carregar o resumo da agenda
+          </p>
+          <p className="mt-2 text-sm text-gray-600">
+            Tente novamente em instantes. Se o problema continuar, entre em contato
+            com o suporte.
+          </p>
+          {onRetry ? (
+            <div className="mt-4 flex justify-center">
+              <PrimaryButton text="Tentar novamente" onClick={onRetry} />
+            </div>
+          ) : null}
+        </section>
       ) : (
         <>
           {nextSession ? (
