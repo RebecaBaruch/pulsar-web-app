@@ -6,6 +6,7 @@ import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import { clientCardClass } from "@/components/ClientPage";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { RoutesUrls } from "@/utils/enum/routes-url";
+import { redirectToBookingPaymentUrl } from "@/utils/bookingAttempt";
 import {
   faCalendar,
   faCheck,
@@ -146,8 +147,7 @@ export default function PendingBookingBanner({
 
   const handlePay = () => {
     if (expired) return;
-    if (paymentUrl?.trim()) {
-      window.location.href = paymentUrl.trim();
+    if (redirectToBookingPaymentUrl(paymentUrl)) {
       return;
     }
     onOpenPendingFlow();
