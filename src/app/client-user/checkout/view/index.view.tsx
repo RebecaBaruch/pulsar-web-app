@@ -19,6 +19,7 @@ type CheckoutViewProps = {
   price: number;
   onPaymentClick?: () => void;
   submitting?: boolean;
+  payButtonLabel?: string;
 };
 
 export default function CheckoutView({
@@ -26,6 +27,7 @@ export default function CheckoutView({
   price,
   onPaymentClick,
   submitting,
+  payButtonLabel = "Ir para o pagamento",
   paymentMethod,
   onPaymentMethodChange,
 }: CheckoutViewProps & {
@@ -67,7 +69,7 @@ export default function CheckoutView({
             <BenefitCheck />
             <CheckoutCard price={price} />
             <PrimaryButton
-              text={submitting ? "Processando…" : "Ir para o pagamento"}
+              text={payButtonLabel}
               type="submit"
               isDisabled={submitting}
             />
