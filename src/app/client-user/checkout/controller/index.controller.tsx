@@ -9,15 +9,35 @@ import { PaymentMethod } from "../components/PaymentOptions";
 import { useBooking } from "@/context/BookingContext";
 import { buildSessionWindow } from "@/utils/sessionSchedule";
 import {
+  isBookingConfirmed,
+  readPendingBookingAttemptId,
+  savePendingBookingAttemptId,
+  savePendingBookingSnapshot,
+} from "@/utils/bookingAttempt";
+import {
+  BookingAttemptFlowError,
   ClientUserApiError,
-  createAndProcessPayment,
+  createBookingAttempt,
+  fetchBookingAttempt,
   fetchSpecialistDetails,
-  scheduleSession,
+  waitForBookingPaymentUrl,
 } from "../../services/clientUserApi";
-import { RoutesUrls } from "@/utils/enum/routes-url";
-
 export default function CheckoutController() {
   return <CheckoutControllerInner />;
+}
+
+function toBackendPaymentMethod(
+  method: PaymentMethod,
+): "PIX" | "BOLETO" | "CREDIT_CARD" {
+  switch (method) {
+    case "pix":
+      return "PIX";
+    case "boleto":
+      return "BOLETO";
+    case "card":
+    default:
+      return "CREDIT_CARD";
+  }
 }
 
 function CheckoutControllerInner() {
@@ -25,10 +45,21 @@ function CheckoutControllerInner() {
   const [paymentMethod, setPaymentMethod] =
     React.useState<PaymentMethod>("pix");
   const [submitting, setSubmitting] = React.useState(false);
+  const [checkoutPhase, setCheckoutPhase] = React.useState<
+    "idle" | "preparing" | "redirecting"
+  >("idle");
   const [specialistLoading, setSpecialistLoading] = React.useState(true);
   const [price, setPrice] = React.useState(100);
   const { booking } = useBooking();
   const specialistId = booking?.specialistId;
+  const idempotencyKeyRef = React.useRef(crypto.randomUUID());
+  const abortRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!specialistId) {
@@ -78,10 +109,23 @@ function CheckoutControllerInner() {
     setPaymentMethod(value);
   };
 
+  const payButtonLabel =
+    checkoutPhase === "preparing"
+      ? "Preparando pagamento…"
+      : checkoutPhase === "redirecting"
+        ? "Abrindo pagamento…"
+        : submitting
+          ? "Processando…"
+          : "Ir para o pagamento";
+
   const handlePayment = async () => {
     if (!booking || submitting) return;
 
     setSubmitting(true);
+    setCheckoutPhase("preparing");
+    abortRef.current?.abort();
+    const abort = new AbortController();
+    abortRef.current = abort;
 
     try {
       const { startTime, endTime } = buildSessionWindow(
@@ -89,37 +133,83 @@ function CheckoutControllerInner() {
         booking.appointmentTime,
       );
 
-      const scheduled = await scheduleSession({
-        specialistId: booking.specialistId,
-        startTime,
-        endTime,
+      const attempt = await createBookingAttempt(
+        {
+          specialistId: booking.specialistId,
+          startAt: startTime,
+          endAt: endTime,
+          paymentMethod: toBackendPaymentMethod(paymentMethod),
+        },
+        idempotencyKeyRef.current,
+      );
+
+      savePendingBookingAttemptId(attempt.bookingAttemptId);
+      savePendingBookingSnapshot({
+        specialistName: booking.specialistName,
+        specialistRole: booking.specialistRole,
+        specialistPhotoUrl: booking.specialistPhotoUrl,
+        appointmentDate: booking.appointmentDate,
+        appointmentTime: booking.appointmentTime,
+        timeZone: booking.timeZone,
       });
 
-      const payment = await createAndProcessPayment({
-        sessionId: scheduled.sessionId,
-        specialistId: booking.specialistId,
-        paymentMethod,
-      });
+      const withUrl = attempt.paymentUrl
+        ? attempt
+        : await waitForBookingPaymentUrl(attempt.bookingAttemptId, {
+            signal: abort.signal,
+          });
 
-      if (payment.paymentUrl) {
-        window.location.href = payment.paymentUrl;
+      const paymentUrl = withUrl.paymentUrl?.trim();
+      if (!paymentUrl) {
+        throw new ClientUserApiError(
+          "Link de pagamento indisponível. Tente novamente.",
+          502,
+        );
+      }
+
+      setCheckoutPhase("redirecting");
+      window.location.href = paymentUrl;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
 
-      toast.success("Pagamento iniciado com sucesso.");
-      router.push(RoutesUrls.CLIENT_SESSIONS);
-    } catch (error) {
       const message =
-        error instanceof ClientUserApiError
+        error instanceof BookingAttemptFlowError
           ? error.message
-          : error instanceof Error
+          : error instanceof ClientUserApiError
             ? error.message
-            : "Erro ao processar pagamento.";
+            : error instanceof Error
+              ? error.message
+              : "Erro ao processar pagamento.";
+
       toast.error(message);
+      setCheckoutPhase("idle");
     } finally {
       setSubmitting(false);
     }
   };
+
+  React.useEffect(() => {
+    const pendingId = readPendingBookingAttemptId();
+    if (!pendingId) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const attempt = await fetchBookingAttempt(pendingId);
+        if (cancelled || isBookingConfirmed(attempt)) return;
+        router.replace("/client-user/checkout/pending");
+      } catch {
+        /* ignore — usuário pode iniciar novo checkout */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   if (!appointmentDetails) {
     return (
@@ -141,6 +231,7 @@ function CheckoutControllerInner() {
       onPaymentMethodChange={handlePaymentMethodChange}
       onPaymentClick={handlePayment}
       submitting={submitting}
+      payButtonLabel={payButtonLabel}
     />
   );
 }
