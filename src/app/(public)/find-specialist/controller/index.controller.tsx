@@ -95,7 +95,7 @@ export default function FindSpecialistController() {
 
   return (
     <FindSpecialistView
-      loading={loading || authLoading}
+      loading={loading}
       loadError={loadError}
       onRetry={() => setRetryKey((key) => key + 1)}
       specialists={specialists}

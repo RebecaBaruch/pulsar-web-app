@@ -3,6 +3,8 @@
 import React from "react";
 import { toast } from "sonner";
 import SpecialistDetailsView from "../view/index.view";
+import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
+import { RoutesUrls } from "@/utils/enum/routes-url";
 import { useAuth } from "@/auth/useAuth";
 import { useParams, useRouter } from "next/navigation";
 import type { Review } from "../types";
@@ -17,11 +19,7 @@ import {
   mapSpecialistReviewsResponse,
 } from "../../../services/specialistReviewMapper";
 import { useBooking } from "@/context/BookingContext";
-import {
-  formatLocalDateYmd,
-  parseLocalDateYmd,
-  pickDefaultAvailableDateYmd,
-} from "@/utils/localDate";
+import { formatLocalDateYmd } from "@/utils/localDate";
 import type { SpecialistType } from "@/app/(public)/find-specialist/components/SpecialistCard/type";
 
 export default function SpecialistDetailsController() {
@@ -33,6 +31,8 @@ function SpecialistDetailsControllerInner() {
   const router = useRouter();
   const specialistId = params?.id as string;
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
+  const [retryKey, setRetryKey] = React.useState(0);
   const [specialist, setSpecialist] = React.useState<SpecialistType | null>(
     null,
   );
@@ -40,34 +40,28 @@ function SpecialistDetailsControllerInner() {
   const [selectedTime, setSelectedTime] = React.useState<string | null>(null);
   const [currentMonth, setCurrentMonth] = React.useState<Date>(new Date());
   const [availableDates, setAvailableDates] = React.useState<string[]>([]);
-  const [datesLoading, setDatesLoading] = React.useState(true);
+  const [datesLoading, setDatesLoading] = React.useState(false);
   const datesCacheRef = React.useRef(new Map<string, string[]>());
-  const selectedDateRef = React.useRef<Date | null>(null);
-  selectedDateRef.current = selectedDate;
   const [timeSlots, setTimeSlots] = React.useState<string[]>([]);
   const [timeLoading, setTimeLoading] = React.useState(false);
   const [reviews, setReviews] = React.useState<Review[]>([]);
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [open, setOpen] = React.useState(false);
   const closeLoginModal = () => setOpen(false);
-
-  const handleLoginModalSuccess = React.useCallback(() => {
-    datesCacheRef.current.clear();
-    setSelectedDate(null);
-    setSelectedTime(null);
-    setTimeSlots([]);
-  }, []);
 
   React.useEffect(() => {
     let cancelled = false;
 
     (async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const details = await fetchSpecialistById(specialistId);
         if (!cancelled) setSpecialist(details);
       } catch {
         if (!cancelled) {
-          toast.error("Não foi possível carregar o especialista.");
+          setLoadError(true);
+          setSpecialist(null);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -77,7 +71,7 @@ function SpecialistDetailsControllerInner() {
     return () => {
       cancelled = true;
     };
-  }, [specialistId]);
+  }, [specialistId, retryKey]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -98,63 +92,32 @@ function SpecialistDetailsControllerInner() {
     };
   }, [specialistId]);
 
-  const availabilityScope = isAuthenticated ? "auth" : "anon";
-
   const monthKey = React.useCallback(
     (year: number, monthIndex: number) =>
-      `${specialistId}:${year}-${monthIndex}:${availabilityScope}`,
-    [specialistId, availabilityScope],
-  );
-
-  const maybeAutoSelectDate = React.useCallback(
-    (year: number, monthIndex: number, dates: string[]) => {
-      if (!isAuthenticated || selectedDateRef.current) return;
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const isViewingCurrentMonth =
-        year === today.getFullYear() && monthIndex === today.getMonth();
-      if (!isViewingCurrentMonth) return;
-
-      const defaultYmd = pickDefaultAvailableDateYmd(dates);
-      if (!defaultYmd) return;
-
-      setSelectedTime(null);
-      setTimeSlots([]);
-      setTimeLoading(true);
-      setSelectedDate(parseLocalDateYmd(defaultYmd));
-    },
-    [isAuthenticated],
+      `${specialistId}:${year}-${monthIndex}`,
+    [specialistId],
   );
 
   const prefetchAvailabilityMonth = React.useCallback(
-    (anchorYear: number, anchorMonthIndex: number) => {
-      if (!isAuthenticated) return;
-
-      const anchor = new Date(anchorYear, anchorMonthIndex, 1);
-      const prefetch = async (offset: number) => {
-        const d = new Date(anchor.getFullYear(), anchor.getMonth() + offset, 1);
-        const y = d.getFullYear();
-        const m = d.getMonth();
-        const key = monthKey(y, m);
-        if (datesCacheRef.current.has(key)) return;
-        const dates = await fetchAvailabilityDates(specialistId, y, m);
-        datesCacheRef.current.set(key, dates);
-      };
-      void prefetch(1);
-      void prefetch(-1);
-    },
-    [isAuthenticated, monthKey, specialistId],
-  );
+  (anchorYear: number, anchorMonthIndex: number) => {
+    const anchor = new Date(anchorYear, anchorMonthIndex, 1);
+    const prefetch = async (offset: number) => {
+      const d = new Date(anchor.getFullYear(), anchor.getMonth() + offset, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const key = monthKey(y, m);
+      if (datesCacheRef.current.has(key)) return;
+      const dates = await fetchAvailabilityDates(specialistId, y, m);
+      datesCacheRef.current.set(key, dates);
+    };
+    void prefetch(1);
+    void prefetch(-1);
+  },
+  [monthKey, specialistId],
+);
 
   React.useEffect(() => {
-    if (!specialist || authLoading) return;
-
-    if (!isAuthenticated) {
-      setAvailableDates([]);
-      setDatesLoading(false);
-      return;
-    }
+    if (!specialist) return;
 
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
@@ -164,8 +127,6 @@ function SpecialistDetailsControllerInner() {
     if (cached) {
       setAvailableDates(cached);
       setDatesLoading(false);
-      maybeAutoSelectDate(year, month, cached);
-      prefetchAvailabilityMonth(year, month);
       return;
     }
 
@@ -179,7 +140,6 @@ function SpecialistDetailsControllerInner() {
         datesCacheRef.current.set(key, dates);
         setAvailableDates(dates);
         setDatesLoading(false);
-        maybeAutoSelectDate(year, month, dates);
         prefetchAvailabilityMonth(year, month);
       })
       .catch(() => {
@@ -192,16 +152,7 @@ function SpecialistDetailsControllerInner() {
     return () => {
       cancelled = true;
     };
-  }, [
-    authLoading,
-    currentMonth,
-    isAuthenticated,
-    specialist,
-    specialistId,
-    monthKey,
-    maybeAutoSelectDate,
-    prefetchAvailabilityMonth,
-  ]);
+  }, [currentMonth, specialist, specialistId, monthKey, prefetchAvailabilityMonth]);
 
   const handleSelectDate = React.useCallback((date: Date | null) => {
     setSelectedTime(null);
@@ -216,7 +167,7 @@ function SpecialistDetailsControllerInner() {
   }, []);
 
   React.useEffect(() => {
-    if (!isAuthenticated || !selectedDate || !specialist) {
+    if (!selectedDate || !specialist) {
       setTimeSlots([]);
       setTimeLoading(false);
       return;
@@ -241,7 +192,7 @@ function SpecialistDetailsControllerInner() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, selectedDate, specialist, specialistId]);
+  }, [selectedDate, specialist, specialistId]);
 
   const { setBooking } = useBooking();
 
@@ -267,7 +218,35 @@ function SpecialistDetailsControllerInner() {
   };
 
   if (!specialist && !loading) {
-    return <div>Especialista não encontrado</div>;
+    return (
+      <div className="flex w-full items-center justify-center py-16">
+        <div className="w-full max-w-[560px]">
+          {loadError ? (
+            <Tapume
+              variant="error"
+              size="page"
+              title="Não foi possível carregar este especialista"
+              description={TAPUME_ERROR_DESCRIPTION}
+              action={{
+                label: "Tentar novamente",
+                onClick: () => setRetryKey((key) => key + 1),
+              }}
+            />
+          ) : (
+            <Tapume
+              variant="notFound"
+              size="page"
+              title="Especialista não encontrado"
+              description="Esse perfil pode ter sido removido. Veja outros profissionais disponíveis."
+              action={{
+                label: "Ver especialistas",
+                href: RoutesUrls.FIND_SPECIALIST,
+              }}
+            />
+          )}
+        </div>
+      </div>
+    );
   }
 
   const specialistForView =
@@ -295,7 +274,6 @@ function SpecialistDetailsControllerInner() {
       reviews={reviews}
       showLoginModal={open}
       onCloseLoginModal={closeLoginModal}
-      onLoginModalSuccess={handleLoginModalSuccess}
     />
   );
 }
