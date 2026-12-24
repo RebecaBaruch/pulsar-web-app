@@ -14,7 +14,7 @@ export default function CheckoutCard({ price, discount }: CheckoutCardProps) {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-sm font-medium">Resumo do pagamento</h2>
-      <div className={`${clientCardClass} flex w-full max-w-xs flex-col gap-2 p-4`}>
+      <div className={`${clientCardClass} flex w-full min-w-0 flex-col gap-2 p-4`}>
         <div className="flex justify-between text-gray-dark">
           <span className="text-xs font-medium">Subtotal</span>
           <span className="text-xs">R${subtotal}</span>

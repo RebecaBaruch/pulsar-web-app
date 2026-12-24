@@ -11,10 +11,19 @@ import type {
   ScheduleSessionResponse,
 } from "@/types/backend";
 import {
+  extractBookingPaymentUrl,
+  hasResolvablePaymentLink,
   isBookingAttemptFailed,
+  isBookingAwaitingBackendConfirmation,
+  isBookingGatewayChargeFailed,
   isBookingConfirmed,
+  isBookingPaymentBeingPrepared,
   isBookingPaymentUrlReady,
   nextPollDelayMs,
+  nextPollDelayMsForConfirmation,
+  nextPollDelayMsForPaymentUrl,
+  readPendingBookingIdempotentContext,
+  bookingAttemptFetchSignal,
   sleep,
 } from "@/utils/bookingAttempt";
 import type { LocalUser } from "../profile/profile-types";
@@ -22,6 +31,14 @@ import type { NextSessionCardProps } from "../sessions/components/NextSessionsLi
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
 import type { PaymentMethod } from "../checkout/components/PaymentOptions";
 import type { ClientNotificationItem } from "./notificationMappers";
+import {
+  applyBookingAttemptPaymentState,
+  applyBookingAttemptPaymentStateToHistory,
+} from "./sessionMappers";
+import {
+  isBookingAttemptDismissedLocally,
+  readPendingBookingAttemptId,
+} from "@/utils/bookingAttempt";
 
 type MeResponse = {
   user: LocalUser;
@@ -110,6 +127,31 @@ export async function fetchClientSessions(): Promise<SessionsListResponse> {
   return res.json();
 }
 
+/** Consulta sessões e cruza com tentativa de pagamento em andamento (sessionStorage). */
+export async function fetchClientSessionsWithPaymentCheck(): Promise<SessionsListResponse> {
+  const data = await fetchClientSessions();
+  const attemptId = readPendingBookingAttemptId();
+  if (!attemptId || isBookingAttemptDismissedLocally(attemptId)) {
+    return data;
+  }
+
+  try {
+    const attempt = await fetchBookingAttempt(attemptId);
+    return {
+      nextSessions: applyBookingAttemptPaymentState(
+        data.nextSessions,
+        attempt,
+      ),
+      historySessions: applyBookingAttemptPaymentStateToHistory(
+        data.historySessions,
+        attempt,
+      ),
+    };
+  } catch {
+    return data;
+  }
+}
+
 export async function scheduleSession(
   body: Omit<ScheduleSessionRequest, "clientId">,
 ): Promise<ScheduleSessionResponse> {
@@ -160,9 +202,38 @@ function toBackendPaymentMethod(method: PaymentMethod): CreatePaymentRequest["pa
   }
 }
 
+function normalizeBookingAttempt(raw: unknown): BookingAttemptResponse {
+  const record =
+    raw && typeof raw === "object"
+      ? (raw as Record<string, unknown>)
+      : ({} as Record<string, unknown>);
+
+  const str = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value.trim() : "";
+
+  const sessionRaw = record.sessionId ?? record.session_id;
+  const sessionId =
+    typeof sessionRaw === "string" && sessionRaw.trim()
+      ? sessionRaw.trim()
+      : null;
+
+  const attempt: BookingAttemptResponse = {
+    bookingAttemptId: str(record.bookingAttemptId ?? record.booking_attempt_id),
+    paymentId: str(record.paymentId ?? record.payment_id),
+    sessionId,
+    status: str(record.status) as BookingAttemptResponse["status"],
+    paymentStatus: str(record.paymentStatus ?? record.payment_status),
+    paymentUrl: extractBookingPaymentUrl(record as BookingAttemptResponse),
+    expiresAt: str(record.expiresAt ?? record.expires_at),
+  };
+
+  return attempt;
+}
+
 export async function createBookingAttempt(
   body: CreateBookingAttemptRequest,
   idempotencyKey: string,
+  options?: { signal?: AbortSignal },
 ): Promise<BookingAttemptResponse> {
   const res = await fetch("/api/booking-attempts", {
     method: "POST",
@@ -171,27 +242,62 @@ export async function createBookingAttempt(
       "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify(body),
+    signal: bookingAttemptFetchSignal(options?.signal),
   });
 
   if (!res.ok) {
     throw new ClientUserApiError(await parseError(res), res.status);
   }
 
-  return res.json();
+  return normalizeBookingAttempt(await res.json());
 }
 
 export async function fetchBookingAttempt(
   bookingAttemptId: string,
+  options?: { signal?: AbortSignal },
 ): Promise<BookingAttemptResponse> {
   const res = await fetch(`/api/booking-attempts/${bookingAttemptId}`, {
     cache: "no-store",
+    signal: bookingAttemptFetchSignal(options?.signal),
   });
 
   if (!res.ok) {
     throw new ClientUserApiError(await parseError(res), res.status);
   }
 
-  return res.json();
+  return normalizeBookingAttempt(await res.json());
+}
+
+type BookingAttemptIdempotentContext = {
+  idempotencyKey: string;
+  body: CreateBookingAttemptRequest;
+};
+
+function resolveBookingAttemptIdempotentContext(
+  explicit?: BookingAttemptIdempotentContext,
+): BookingAttemptIdempotentContext | null {
+  if (explicit?.idempotencyKey?.trim() && explicit.body?.specialistId) {
+    return explicit;
+  }
+  return readPendingBookingIdempotentContext();
+}
+
+/** Reconsulta a tentativa via POST com a mesma Idempotency-Key (backend). */
+export async function refreshBookingAttemptViaIdempotentPost(options?: {
+  signal?: AbortSignal;
+  idempotentContext?: BookingAttemptIdempotentContext;
+}): Promise<BookingAttemptResponse | null> {
+  const ctx = resolveBookingAttemptIdempotentContext(options?.idempotentContext);
+  if (!ctx) return null;
+
+  try {
+    return await createBookingAttempt(ctx.body, ctx.idempotencyKey, {
+      signal: options?.signal,
+    });
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
+    return null;
+  }
 }
 
 export class BookingAttemptFlowError extends Error {
@@ -208,7 +314,60 @@ type PollBookingAttemptOptions = {
   signal?: AbortSignal;
   onUpdate?: (attempt: BookingAttemptResponse) => void;
   maxWaitMs?: number;
+  pollDelayMs?: (attemptIndex: number) => number;
+  /** Primeira leitura do loop (ex.: resposta já obtida do POST). */
+  initialAttempt?: BookingAttemptResponse;
+  beforeWait?: (
+    attempt: BookingAttemptResponse,
+    attemptIndex: number,
+  ) => void | Promise<void | BookingAttemptResponse>;
 };
+
+export type EnsureBookingPaymentUrlOptions = PollBookingAttemptOptions;
+
+const BOOKING_PAYMENT_URL_MAX_WAIT_MS = 3 * 60_000;
+/** `CREATED` + `paymentUrl: null` por esse tempo → falha de integração no backend. */
+const BOOKING_GATEWAY_LINK_STALL_MS = 90_000;
+
+/**
+ * `POST /api/payments/process` — fluxo legado (`POST /api/payments`) e re-sync
+ * pós-pagamento. Não usar para obter `paymentUrl` de booking-attempts (o backend
+ * preenche via job assíncrono; chamar aqui costuma retornar 500).
+ */
+export async function processBookingPayment(
+  paymentId: string,
+  options?: { signal?: AbortSignal },
+): Promise<PaymentProcessedResponse | null> {
+  if (!paymentId?.trim()) return null;
+
+  try {
+    const res = await fetch(`/api/payments/${paymentId}/process`, {
+      method: "POST",
+      signal: bookingAttemptFetchSignal(options?.signal),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as PaymentProcessedResponse;
+    const paymentUrl = extractBookingPaymentUrl(data);
+    if (!paymentUrl) return data;
+    return { ...data, paymentUrl };
+  } catch {
+    return null;
+  }
+}
+
+/** Pede ao backend reconsultar o Asaas (útil quando o webhook demora). */
+export async function nudgeBookingPaymentProcessing(
+  paymentId: string,
+): Promise<void> {
+  await processBookingPayment(paymentId);
+}
+
+function isTransientBookingFetchError(error: unknown): boolean {
+  if (error instanceof DOMException) {
+    return error.name === "AbortError" || error.name === "TimeoutError";
+  }
+  return error instanceof TypeError;
+}
 
 async function pollBookingAttempt(
   bookingAttemptId: string,
@@ -218,9 +377,47 @@ async function pollBookingAttempt(
   const startedAt = Date.now();
   const maxWaitMs = options.maxWaitMs ?? 15 * 60_000;
   let index = 0;
+  let cachedAttempt = options.initialAttempt;
+  let lastKnownAttempt: BookingAttemptResponse | null =
+    options.initialAttempt ?? null;
 
   while (true) {
-    const attempt = await fetchBookingAttempt(bookingAttemptId);
+    let attempt: BookingAttemptResponse;
+    try {
+      attempt =
+        cachedAttempt ??
+        (await fetchBookingAttempt(bookingAttemptId, {
+          signal: options.signal,
+        }));
+    } catch (error) {
+      if (options.signal?.aborted) {
+        throw error;
+      }
+      if (!isTransientBookingFetchError(error)) {
+        throw error;
+      }
+      if (Date.now() - startedAt >= maxWaitMs) {
+        throw new BookingAttemptFlowError(
+          "O pagamento está demorando mais que o esperado. Você pode tentar novamente em instantes.",
+          lastKnownAttempt ?? {
+            bookingAttemptId,
+            paymentId: "",
+            sessionId: null,
+            status: "PENDING_PAYMENT",
+            paymentStatus: "CREATED",
+            paymentUrl: null,
+            expiresAt: "",
+          },
+        );
+      }
+      const delayMs = (options.pollDelayMs ?? nextPollDelayMs)(index);
+      await sleep(delayMs, options.signal);
+      index += 1;
+      continue;
+    }
+    cachedAttempt = undefined;
+    lastKnownAttempt = attempt;
+
     options.onUpdate?.(attempt);
 
     if (isBookingAttemptFailed(attempt)) {
@@ -232,8 +429,25 @@ async function pollBookingAttempt(
       );
     }
 
+    if (isBookingGatewayChargeFailed(attempt)) {
+      throw new BookingAttemptFlowError(
+        "Não foi possível gerar a cobrança no Asaas. Tente outro horário ou forma de pagamento.",
+        attempt,
+      );
+    }
+
     if (isDone(attempt)) {
       return attempt;
+    }
+
+    if (
+      isBookingPaymentBeingPrepared(attempt) &&
+      Date.now() - startedAt >= BOOKING_GATEWAY_LINK_STALL_MS
+    ) {
+      throw new BookingAttemptFlowError(
+        "O pagamento ainda está sendo preparado no servidor, mas o link do Asaas não chegou a tempo. O job do backend pode estar lento ou com falha — informe o time com o ID da tentativa.",
+        attempt,
+      );
     }
 
     if (Date.now() - startedAt >= maxWaitMs) {
@@ -243,21 +457,60 @@ async function pollBookingAttempt(
       );
     }
 
-    await sleep(nextPollDelayMs(index), options.signal);
+    const nudged = await options.beforeWait?.(attempt, index);
+    if (nudged) {
+      lastKnownAttempt = nudged;
+      options.onUpdate?.(nudged);
+      if (isDone(nudged)) {
+        return nudged;
+      }
+    }
+
+    const delayMs = (options.pollDelayMs ?? nextPollDelayMs)(index);
+    await sleep(delayMs, options.signal);
     index += 1;
   }
 }
 
-/** Aguarda o link do Asaas (paymentUrl) após `POST /api/booking-attempts`. */
+/**
+ * Aguarda `paymentUrl` após `POST /api/booking-attempts`.
+ *
+ * Contrato do backend:
+ * - Job Asaas roda em background; resposta inicial pode ter `paymentUrl: null` + `CREATED`.
+ * - Enquanto isso, consultar só `GET /api/booking-attempts/{id}` (backoff).
+ * - Quando o job terminar: `paymentStatus: "PENDING"` e `paymentUrl` preenchido.
+ * - Retry do mesmo checkout: mesma `Idempotency-Key` no POST (não gerar UUID nova a cada tentativa).
+ *
+ * Não usar `POST /api/payments` nem `/process` neste fluxo.
+ */
 export async function waitForBookingPaymentUrl(
   bookingAttemptId: string,
   options?: PollBookingAttemptOptions,
 ): Promise<BookingAttemptResponse> {
   return pollBookingAttempt(
     bookingAttemptId,
-    (attempt) => isBookingPaymentUrlReady(attempt),
-    options,
+    (item) => hasResolvablePaymentLink(item),
+    {
+      maxWaitMs: BOOKING_PAYMENT_URL_MAX_WAIT_MS,
+      ...options,
+      pollDelayMs: options?.pollDelayMs ?? nextPollDelayMsForPaymentUrl,
+    },
   );
+}
+
+/** Aguarda `paymentUrl` via `GET /booking-attempts/{id}` até o job Asaas preencher o link. */
+export async function ensureBookingPaymentUrl(
+  attempt: BookingAttemptResponse,
+  options?: EnsureBookingPaymentUrlOptions,
+): Promise<BookingAttemptResponse> {
+  if (isBookingPaymentUrlReady(attempt)) {
+    return attempt;
+  }
+
+  return waitForBookingPaymentUrl(attempt.bookingAttemptId, {
+    ...options,
+    initialAttempt: attempt,
+  });
 }
 
 /** Aguarda confirmação do webhook (sessão criada). */
@@ -268,7 +521,21 @@ export async function waitForBookingConfirmation(
   return pollBookingAttempt(
     bookingAttemptId,
     (attempt) => isBookingConfirmed(attempt),
-    options,
+    {
+      ...options,
+      pollDelayMs: options?.pollDelayMs ?? nextPollDelayMsForConfirmation,
+      beforeWait: async (attempt, attemptIndex) => {
+        await options?.beforeWait?.(attempt, attemptIndex);
+        if (
+          attemptIndex > 0 &&
+          attemptIndex % 3 === 0 &&
+          isBookingAwaitingBackendConfirmation(attempt) &&
+          attempt.paymentId
+        ) {
+          await nudgeBookingPaymentProcessing(attempt.paymentId);
+        }
+      },
+    },
   );
 }
 

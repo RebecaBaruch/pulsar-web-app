@@ -3,13 +3,11 @@
 import React from "react";
 import Image from "next/image";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
-import { clientCardClass } from "@/components/ClientPage";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 import { redirectToBookingPaymentUrl } from "@/utils/bookingAttempt";
 import {
   faCalendar,
-  faCheck,
   faClock,
   faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
@@ -20,9 +18,7 @@ export type PendingBookingBannerProps = {
   specialistName: string;
   specialistRole?: string;
   profilePictureUrl?: string;
-  sessionDate: string;
-  sessionTime: string;
-  timeZoneLabel?: string;
+  scheduleLine: string;
   phase: PendingBookingPhase;
   paymentUrl?: string | null;
   /** ISO — prazo da reserva (~15 min). */
@@ -31,6 +27,7 @@ export type PendingBookingBannerProps = {
 
 type PendingBookingBannerComponentProps = PendingBookingBannerProps & {
   onOpenPendingFlow: () => void;
+  onCancel?: () => void;
 };
 
 function formatCountdown(ms: number): string {
@@ -62,78 +59,42 @@ function useReservationCountdown(expiresAt?: string | null) {
   return remainingMs;
 }
 
-type StepState = "done" | "current" | "upcoming";
+export function buildPendingBookingScheduleLine(
+  appointmentDate?: string,
+  appointmentTime?: string,
+  timeZone?: string,
+): string {
+  if (!appointmentDate || !appointmentTime) return "—";
 
-function BookingStepper({ phase }: { phase: PendingBookingPhase }) {
-  const steps: { label: string; state: StepState }[] = [
-    { label: "Reserva", state: "done" },
-    {
-      label: "Pagamento",
-      state: phase === "payment" ? "current" : "done",
-    },
-    {
-      label: "Confirmado",
-      state: phase === "confirming" ? "current" : "upcoming",
-    },
-  ];
+  const date = new Date(appointmentDate);
+  if (Number.isNaN(date.getTime())) {
+    return `${appointmentDate}, ${appointmentTime}`;
+  }
 
-  return (
-    <ol
-      className="flex flex-wrap items-center gap-2 text-xs font-medium md:text-sm"
-      aria-label="Progresso do agendamento"
-    >
-      {steps.map((step, index) => (
-        <React.Fragment key={step.label}>
-          <li className="flex items-center gap-1.5">
-            <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold md:h-7 md:w-7 md:text-xs ${
-                step.state === "done"
-                  ? "bg-green-500 text-white"
-                  : step.state === "current"
-                    ? "bg-amber-500 text-white"
-                    : "bg-gray-light text-gray-dark"
-              }`}
-              aria-current={step.state === "current" ? "step" : undefined}
-            >
-              {step.state === "done" ? (
-                <FontAwesomeIcon icon={faCheck} className="text-[0.6rem]" />
-              ) : (
-                index + 1
-              )}
-            </span>
-            <span
-              className={
-                step.state === "upcoming"
-                  ? "text-gray-dark"
-                  : "text-gray-darkest"
-              }
-            >
-              {step.label}
-            </span>
-          </li>
-          {index < steps.length - 1 ? (
-            <span
-              className="hidden h-px w-4 bg-gray-light sm:block md:w-6"
-              aria-hidden
-            />
-          ) : null}
-        </React.Fragment>
-      ))}
-    </ol>
-  );
+  const weekday = date
+    .toLocaleDateString("pt-BR", { weekday: "long" })
+    .replace(/^\w/, (c) => c.toUpperCase());
+  const dayMonth = date.toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+  });
+  const tzShort = timeZone?.includes("São Paulo")
+    ? "São Paulo"
+    : timeZone?.split(",")[0]?.trim() || "São Paulo";
+
+  return `${weekday}, ${dayMonth}, ${appointmentTime} (${tzShort})`;
 }
 
 export default function PendingBookingBanner({
   specialistName,
   specialistRole,
   profilePictureUrl,
-  sessionDate,
-  sessionTime,
-  timeZoneLabel = "Horário de Brasília",
+  scheduleLine,
   phase,
   paymentUrl,
   expiresAt,
   onOpenPendingFlow,
+  onCancel,
 }: PendingBookingBannerComponentProps) {
   const headingId = React.useId();
   const remainingMs = useReservationCountdown(
@@ -144,251 +105,152 @@ export default function PendingBookingBanner({
     remainingMs !== null &&
     remainingMs <= 0 &&
     Boolean(expiresAt);
+  const isConfirming = phase === "confirming";
 
   const handlePay = () => {
     if (expired) return;
-    if (redirectToBookingPaymentUrl(paymentUrl)) {
-      return;
-    }
+    if (redirectToBookingPaymentUrl(paymentUrl)) return;
     onOpenPendingFlow();
   };
 
-  if (phase === "confirming") {
-    return (
-      <section
-        aria-labelledby={headingId}
-        aria-live="polite"
-        className={`${clientCardClass} w-full border-l-4 border-l-amber-400 bg-white p-4 shadow-sm md:p-5`}
-      >
-        <ConfirmingPanel
-          headingId={headingId}
-          specialistName={specialistName}
-          sessionDate={sessionDate}
-          sessionTime={sessionTime}
-          onOpenPendingFlow={onOpenPendingFlow}
-        />
-      </section>
-    );
-  }
+  const roleSuffix = specialistRole ? ` · ${specialistRole}` : "";
 
   return (
     <section
       aria-labelledby={headingId}
-      className={`${clientCardClass} w-full border-l-4 border-l-amber-400 bg-white p-4 shadow-sm md:p-5`}
+      aria-live={isConfirming ? "polite" : undefined}
+      className="w-full rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5"
     >
-      <div className="flex flex-col gap-4 md:gap-5">
-        <div className="flex flex-col gap-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
-            Pagamento pendente
-          </p>
-          <h2
-            id={headingId}
-            className="text-base font-semibold leading-snug text-gray-darkest md:text-lg"
-          >
-            Conclua o pagamento para garantir{" "}
-            <span className="text-gray-darkest">
-              {sessionDate} às {sessionTime}
-            </span>
-          </h2>
-          <BookingStepper phase={phase} />
-        </div>
-
-        <div className="flex items-center gap-3 rounded-lg bg-gray-lightest/80 px-3 py-2.5 md:px-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-gray-light">
-            {profilePictureUrl ? (
-              <Image
-                src={profilePictureUrl}
-                alt=""
-                width={40}
-                height={40}
-                className="h-full w-full object-cover"
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold uppercase tracking-wide ${
+                isConfirming
+                  ? "bg-blue-50 text-blue-800"
+                  : "bg-amber-50 text-amber-900"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isConfirming ? "bg-blue-600" : "bg-amber-600"
+                }`}
                 aria-hidden
               />
-            ) : (
-              <span className="text-sm font-semibold text-blue" aria-hidden>
-                {specialistName.charAt(0).toUpperCase()}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-gray-darkest">
-              {specialistName}
-            </p>
-            {specialistRole ? (
-              <p className="truncate text-xs text-gray-dark">{specialistRole}</p>
+              {isConfirming ? "Confirmando pagamento" : "Pagamento pendente"}
+            </span>
+            {!isConfirming && expiresAt && remainingMs !== null && !expired ? (
+              <>
+                <span className="text-gray-300" aria-hidden>
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-gray-500">
+                  <FontAwesomeIcon icon={faClock} className="text-[0.65rem]" />
+                  Expira em {formatCountdown(remainingMs)}
+                </span>
+              </>
+            ) : null}
+            {isConfirming ? (
+              <>
+                <span className="text-gray-300" aria-hidden>
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-gray-600">
+                  <FontAwesomeIcon
+                    icon={faSpinner}
+                    spin
+                    className="text-blue text-[0.7rem]"
+                  />
+                  Aguarde alguns instantes
+                </span>
+              </>
             ) : null}
           </div>
-          <SessionScheduleAside
-            sessionDate={sessionDate}
-            sessionTime={sessionTime}
-            timeZoneLabel={timeZoneLabel}
-          />
+
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
+              {profilePictureUrl ? (
+                <Image
+                  src={profilePictureUrl}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-full w-full object-cover"
+                  aria-hidden
+                />
+              ) : (
+                <span className="text-sm font-semibold text-blue" aria-hidden>
+                  {specialistName.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <h2
+                id={headingId}
+                className="truncate text-sm font-semibold text-gray-darkest md:text-base"
+              >
+                Sessão com {specialistName}
+                {roleSuffix}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-sm text-gray-600">
+            <FontAwesomeIcon
+              icon={faCalendar}
+              className="mt-0.5 shrink-0 text-gray-400 text-xs"
+              aria-hidden
+            />
+            <span>{scheduleLine}</span>
+          </div>
+
+          {expired ? (
+            <p className="text-sm text-red-700">
+              A reserva expirou. Escolha outro horário para agendar.
+            </p>
+          ) : null}
         </div>
 
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-dark sm:hidden">
-          <span className="inline-flex items-center gap-1">
-            <FontAwesomeIcon icon={faCalendar} className="text-blue" />
-            {sessionDate}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <FontAwesomeIcon icon={faClock} className="text-blue" />
-            {sessionTime}
-          </span>
-        </p>
-
-        {expiresAt && remainingMs !== null ? (
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
-              expired
-                ? "bg-red-50 text-red-800"
-                : remainingMs < 5 * 60_000
-                  ? "bg-amber-50 text-amber-950"
-                  : "bg-blue-50/80 text-gray-darkest"
-            }`}
-          >
-            <span className="font-medium">
-              {expired
-                ? "Reserva expirada"
-                : "Horário reservado — tempo restante"}
-            </span>
-            {!expired ? (
-              <span className="font-mono text-base font-semibold tabular-nums">
-                {formatCountdown(remainingMs)}
-              </span>
-            ) : (
-              <span className="text-xs">
-                Inicie um novo agendamento para escolher outro horário.
-              </span>
-            )}
-          </div>
-        ) : null}
-
-        <p className="text-sm text-gray-dark">
-          {expired
-            ? "O pagamento não foi concluído a tempo e a reserva foi liberada."
-            : "O horário só vira sessão confirmada depois que o pagamento for aprovado."}
-        </p>
-
-        {!expired ? (
-          <PrimaryButton
-            color="blue"
-            size="md"
-            text={
-              paymentUrl ? "Continuar no pagamento" : "Abrir página de pagamento"
-            }
-            fullWidth
-            onClick={handlePay}
-          />
-        ) : (
-          <PrimaryButton
-            color="gray"
-            size="md"
-            text="Agendar novamente"
-            fullWidth
-            onClick={() => {
-              window.location.href = RoutesUrls.FIND_SPECIALIST;
-            }}
-          />
-        )}
+        <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row lg:min-w-[17rem] lg:flex-col-reverse xl:flex-row xl:items-center">
+          {isConfirming ? (
+            <button
+              type="button"
+              onClick={onOpenPendingFlow}
+              className="min-h-10 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            >
+              Ver detalhes
+            </button>
+          ) : expired ? (
+            <PrimaryButton
+              size="md"
+              fullWidth
+              text="Agendar novamente"
+              color="gray"
+              onClick={() => {
+                window.location.href = RoutesUrls.FIND_SPECIALIST;
+              }}
+            />
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onCancel?.()}
+                className="min-h-10 flex-1 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:min-w-[7.5rem] sm:flex-none"
+              >
+                Cancelar
+              </button>
+              <div className="min-h-10 flex-1 sm:flex-none">
+                <PrimaryButton
+                  size="md"
+                  fullWidth
+                  text="Concluir pagamento"
+                  onClick={handlePay}
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </section>
-  );
-}
-
-function SessionScheduleAside({
-  sessionDate,
-  sessionTime,
-  timeZoneLabel,
-}: {
-  sessionDate: string;
-  sessionTime: string;
-  timeZoneLabel: string;
-}) {
-  return (
-    <div className="hidden shrink-0 flex-col items-end gap-0.5 text-right text-xs text-gray-dark sm:flex">
-      <span className="inline-flex items-center gap-1 font-medium text-gray-darkest">
-        <FontAwesomeIcon icon={faCalendar} className="text-blue text-[0.65rem]" />
-        {sessionDate}
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <FontAwesomeIcon icon={faClock} className="text-blue text-[0.65rem]" />
-        {sessionTime} · {timeZoneLabel}
-      </span>
-    </div>
-  );
-}
-
-function ConfirmingPanel({
-  headingId,
-  specialistName,
-  sessionDate,
-  sessionTime,
-  onOpenPendingFlow,
-}: {
-  headingId: string;
-  specialistName: string;
-  sessionDate: string;
-  sessionTime: string;
-  onOpenPendingFlow: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <BookingStepper phase="confirming" />
-        <ConfirmingCopy
-          headingId={headingId}
-          specialistName={specialistName}
-          sessionDate={sessionDate}
-          sessionTime={sessionTime}
-        />
-      </div>
-      <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-        <div className="flex items-center gap-2 text-sm text-gray-darkest">
-          <FontAwesomeIcon
-            icon={faSpinner}
-            spin
-            className="text-blue"
-            aria-hidden
-          />
-          <span className="font-medium">Confirmando pagamento…</span>
-        </div>
-        <button
-          type="button"
-          className="text-left text-xs text-blue underline-offset-2 hover:underline sm:text-right"
-          onClick={onOpenPendingFlow}
-        >
-          Está demorando? Ver detalhes
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ConfirmingCopy({
-  headingId,
-  specialistName,
-  sessionDate,
-  sessionTime,
-}: {
-  headingId: string;
-  specialistName: string;
-  sessionDate: string;
-  sessionTime: string;
-}) {
-  return (
-    <div>
-      <h2 id={headingId} className="sr-only">
-        Confirmando agendamento
-      </h2>
-      <p className="text-sm text-gray-dark">
-        Quase lá — estamos criando sua sessão com{" "}
-        <span className="font-semibold text-gray-darkest">{specialistName}</span>{" "}
-        em{" "}
-        <span className="font-semibold text-gray-darkest">
-          {sessionDate} às {sessionTime}
-        </span>
-        .
-      </p>
-    </div>
   );
 }
