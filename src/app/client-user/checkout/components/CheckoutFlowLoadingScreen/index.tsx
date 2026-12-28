@@ -4,8 +4,15 @@ import React from "react";
 import Image from "next/image";
 import { ClientPageShell } from "@/components/ClientPage";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendar, faCheck } from "@fortawesome/free-solid-svg-icons";
-import { buildPendingBookingScheduleLine } from "@/app/client-user/home/components/PendingBookingBanner";
+import {
+  faCalendar,
+  faCheck,
+  faClock,
+} from "@fortawesome/free-solid-svg-icons";
+import {
+  buildPendingBookingScheduleLine,
+  buildPendingBookingScheduleParts,
+} from "@/app/client-user/home/components/PendingBookingBanner";
 
 export type CheckoutFlowLoadingVariant =
   | "preparing-link"
@@ -102,6 +109,11 @@ export default function CheckoutFlowLoadingScreen({
 }: CheckoutFlowLoadingScreenProps) {
   const { eyebrow, title } = VARIANT_COPY[variant];
   const scheduleLine = buildPendingBookingScheduleLine(
+    appointmentDate,
+    appointmentTime,
+    timeZone,
+  );
+  const scheduleParts = buildPendingBookingScheduleParts(
     appointmentDate,
     appointmentTime,
     timeZone,
@@ -210,14 +222,35 @@ export default function CheckoutFlowLoadingScreen({
                         </span>
                       ) : null}
                     </p>
-                    <p className="mt-1 flex items-start gap-2 text-xs text-gray-600">
-                      <FontAwesomeIcon
-                        icon={faCalendar}
-                        className="mt-0.5 shrink-0 text-gray-400"
-                        aria-hidden
-                      />
-                      <span>{scheduleLine}</span>
-                    </p>
+                    {scheduleParts ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <FontAwesomeIcon
+                            icon={faCalendar}
+                            className="shrink-0 text-gray-400"
+                            aria-hidden
+                          />
+                          {scheduleParts.dateLine}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <FontAwesomeIcon
+                            icon={faClock}
+                            className="shrink-0 text-gray-400"
+                            aria-hidden
+                          />
+                          {scheduleParts.timeLine}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="mt-1 flex items-start gap-2 text-xs text-gray-600">
+                        <FontAwesomeIcon
+                          icon={faCalendar}
+                          className="mt-0.5 shrink-0 text-gray-400"
+                          aria-hidden
+                        />
+                        <span>{scheduleLine}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
