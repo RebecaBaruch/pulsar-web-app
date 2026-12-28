@@ -87,11 +87,6 @@ export default function NextSessionCard({
 
   const actions = (
     <div className={sessionCardActionsGridClass(showMoreActions)}>
-      {showMoreActions ? (
-        <div className={`${sessionCardActionShellClass} relative z-10`}>
-          <SessionMoreActionsMenu items={moreActionsItems} />
-        </div>
-      ) : null}
       <div className={sessionCardActionShellClass}>
         {awaitingPayment ? (
           <PrimaryButton
@@ -112,6 +107,11 @@ export default function NextSessionCard({
           />
         )}
       </div>
+      {showMoreActions ? (
+        <div className={`${sessionCardActionShellClass} relative z-10`}>
+          <SessionMoreActionsMenu items={moreActionsItems} />
+        </div>
+      ) : null}
     </div>
   );
 

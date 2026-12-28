@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendFetch, readBackendError } from "@/lib/api/server/backendClient";
 import { requireClientSession } from "@/lib/api/server/requireClientSession";
 import type { CreateBookingAttemptRequest } from "@/types/backend";
+import {
+  PAYMENT_SUCCESS_REDIRECT_HEADER,
+  buildPaymentSuccessRedirectUrl,
+} from "@/lib/paymentReturn";
 
 export async function POST(req: Request) {
   const session = await requireClientSession();
@@ -27,14 +31,22 @@ export async function POST(req: Request) {
       );
     }
 
+    const paymentSuccessRedirectUrl =
+      body.paymentSuccessRedirectUrl?.trim() ||
+      buildPaymentSuccessRedirectUrl(new URL(req.url).origin);
+
     const res = await backendFetch("/api/booking-attempts", {
       method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
+      headers: {
+        "Idempotency-Key": idempotencyKey,
+        [PAYMENT_SUCCESS_REDIRECT_HEADER]: paymentSuccessRedirectUrl,
+      },
       body: JSON.stringify({
         specialistId: body.specialistId,
         startAt: body.startAt,
         endAt: body.endAt,
         paymentMethod: body.paymentMethod,
+        paymentSuccessRedirectUrl,
       }),
     });
 

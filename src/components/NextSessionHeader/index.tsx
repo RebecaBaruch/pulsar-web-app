@@ -113,20 +113,17 @@ export default function NextSessionHeader({
           </span>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+        <div className="flex flex-row flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-darkest md:text-base">
             <FontAwesomeIcon icon={faCalendar} className="text-blue" />
             {sessionDate}
           </span>
-          <span
-            className="hidden h-4 w-px bg-gray-light sm:block"
-            aria-hidden
-          />
+          <span className="h-4 w-px bg-gray-light" aria-hidden />
           <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-darkest md:text-base">
             <FontAwesomeIcon icon={faClock} className="text-blue" />
             {sessionTime}
           </span>
-          <span className="text-xs text-gray-dark sm:ml-auto">
+          <span className="w-full text-xs text-gray-dark sm:ml-auto sm:w-auto">
             {timeZoneLabel}
           </span>
         </div>
@@ -168,22 +165,31 @@ export default function NextSessionHeader({
             showMoreActions ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
           }`}
         >
-          {showMoreActions ? (
-            <SessionMoreActionsMenu items={moreActionsItems} />
-          ) : null}
-          <PrimaryButton
-            color="blue"
-            size="md"
-            icon={faMessage}
-            text={`Conversar com ${firstName}`}
-            fullWidth
-            onClick={() =>
-              contactWhatsappUtil(
-                phoneNumber,
-                "Olá, podemos conversar sobre a próxima sessão?",
-              )
+          <div
+            className={
+              showMoreActions ? "sm:col-start-2 sm:row-start-1" : undefined
             }
-          />
+          >
+            <PrimaryButton
+              color="blue"
+              size="md"
+              icon={faMessage}
+              text={`Conversar com ${firstName}`}
+              fullWidth
+              onClick={() =>
+                contactWhatsappUtil(
+                  phoneNumber,
+                  "Olá, podemos conversar sobre a próxima sessão?",
+                )
+              }
+            />
+          </div>
+          {showMoreActions ? (
+            <SessionMoreActionsMenu
+              items={moreActionsItems}
+              className="sm:col-start-1 sm:row-start-1"
+            />
+          ) : null}
         </div>
       </div>
     </section>

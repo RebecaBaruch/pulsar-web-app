@@ -188,6 +188,8 @@ export type CreateBookingAttemptRequest = {
   startAt: string;
   endAt: string;
   paymentMethod: PaymentMethodBackend;
+  /** Repassado ao backend para `callback.successUrl` no Asaas (quando suportado). */
+  paymentSuccessRedirectUrl?: string;
 };
 
 export type BookingAttemptResponse = {

@@ -5,12 +5,16 @@ import Image from "next/image";
 import PrimaryButton from "@/components/Buttons/PrimaryButton";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { RoutesUrls } from "@/utils/enum/routes-url";
-import { redirectToBookingPaymentUrl } from "@/utils/bookingAttempt";
 import {
   faCalendar,
   faClock,
   faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
+
+export type PendingBookingScheduleParts = {
+  dateLine: string;
+  timeLine: string;
+};
 
 export type PendingBookingPhase = "payment" | "confirming";
 
@@ -19,6 +23,9 @@ export type PendingBookingBannerProps = {
   specialistRole?: string;
   profilePictureUrl?: string;
   scheduleLine: string;
+  appointmentDate?: string;
+  appointmentTime?: string;
+  timeZone?: string;
   phase: PendingBookingPhase;
   paymentUrl?: string | null;
   /** ISO — prazo da reserva (~15 min). */
@@ -59,16 +66,23 @@ function useReservationCountdown(expiresAt?: string | null) {
   return remainingMs;
 }
 
-export function buildPendingBookingScheduleLine(
+export function buildPendingBookingScheduleParts(
   appointmentDate?: string,
   appointmentTime?: string,
   timeZone?: string,
-): string {
-  if (!appointmentDate || !appointmentTime) return "—";
+): PendingBookingScheduleParts | null {
+  if (!appointmentDate || !appointmentTime) return null;
 
   const date = new Date(appointmentDate);
+  const tzShort = timeZone?.includes("São Paulo")
+    ? "São Paulo"
+    : timeZone?.split(",")[0]?.trim() || "São Paulo";
+
   if (Number.isNaN(date.getTime())) {
-    return `${appointmentDate}, ${appointmentTime}`;
+    return {
+      dateLine: appointmentDate,
+      timeLine: `${appointmentTime} (${tzShort})`,
+    };
   }
 
   const weekday = date
@@ -78,11 +92,25 @@ export function buildPendingBookingScheduleLine(
     day: "numeric",
     month: "long",
   });
-  const tzShort = timeZone?.includes("São Paulo")
-    ? "São Paulo"
-    : timeZone?.split(",")[0]?.trim() || "São Paulo";
 
-  return `${weekday}, ${dayMonth}, ${appointmentTime} (${tzShort})`;
+  return {
+    dateLine: `${weekday}, ${dayMonth}`,
+    timeLine: `${appointmentTime} (${tzShort})`,
+  };
+}
+
+export function buildPendingBookingScheduleLine(
+  appointmentDate?: string,
+  appointmentTime?: string,
+  timeZone?: string,
+): string {
+  const parts = buildPendingBookingScheduleParts(
+    appointmentDate,
+    appointmentTime,
+    timeZone,
+  );
+  if (!parts) return "—";
+  return `${parts.dateLine}, ${parts.timeLine}`;
 }
 
 export default function PendingBookingBanner({
@@ -90,12 +118,20 @@ export default function PendingBookingBanner({
   specialistRole,
   profilePictureUrl,
   scheduleLine,
+  appointmentDate,
+  appointmentTime,
+  timeZone,
   phase,
   paymentUrl,
   expiresAt,
   onOpenPendingFlow,
   onCancel,
 }: PendingBookingBannerComponentProps) {
+  const scheduleParts = buildPendingBookingScheduleParts(
+    appointmentDate,
+    appointmentTime,
+    timeZone,
+  );
   const headingId = React.useId();
   const remainingMs = useReservationCountdown(
     phase === "payment" ? expiresAt : null,
@@ -109,17 +145,21 @@ export default function PendingBookingBanner({
 
   const handlePay = () => {
     if (expired) return;
-    if (redirectToBookingPaymentUrl(paymentUrl)) return;
+    // Passa pela tela de pending, que reconsulta o Asaas antes de reabrir a fatura.
     onOpenPendingFlow();
   };
 
   const roleSuffix = specialistRole ? ` · ${specialistRole}` : "";
 
+  const surfaceClass = isConfirming
+    ? "border-blue-200 bg-white shadow-md shadow-blue/5 ring-1 ring-blue-100"
+    : "border-amber-200 bg-white shadow-md shadow-amber-500/5 ring-1 ring-amber-100";
+
   return (
     <section
       aria-labelledby={headingId}
       aria-live={isConfirming ? "polite" : undefined}
-      className="w-full rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5"
+      className={`w-full rounded-xl p-4 md:p-5 ${surfaceClass}`}
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -195,23 +235,56 @@ export default function PendingBookingBanner({
             </div>
           </div>
 
-          <div className="flex items-start gap-2 text-sm text-gray-600">
-            <FontAwesomeIcon
-              icon={faCalendar}
-              className="mt-0.5 shrink-0 text-gray-400 text-xs"
-              aria-hidden
-            />
-            <span>{scheduleLine}</span>
-          </div>
+          {scheduleParts ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
+              <span className="inline-flex items-center gap-2">
+                <FontAwesomeIcon
+                  icon={faCalendar}
+                  className="shrink-0 text-gray-400 text-xs"
+                  aria-hidden
+                />
+                {scheduleParts.dateLine}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <FontAwesomeIcon
+                  icon={faClock}
+                  className="shrink-0 text-gray-400 text-xs"
+                  aria-hidden
+                />
+                {scheduleParts.timeLine}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 text-sm text-gray-600">
+              <FontAwesomeIcon
+                icon={faCalendar}
+                className="mt-0.5 shrink-0 text-gray-400 text-xs"
+                aria-hidden
+              />
+              <span>{scheduleLine}</span>
+            </div>
+          )}
 
           {expired ? (
             <p className="text-sm text-red-700">
               A reserva expirou. Escolha outro horário para agendar.
             </p>
           ) : null}
+
+          {!expired && !isConfirming ? (
+            <p className="text-xs leading-relaxed text-gray-600">
+              Finalize o pagamento para garantir este horário.
+            </p>
+          ) : null}
+          {isConfirming ? (
+            <p className="text-xs leading-relaxed text-gray-600">
+              Se você já pagou, estamos confirmando no sistema. Isso pode levar
+              alguns instantes.
+            </p>
+          ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row lg:min-w-[17rem] lg:flex-col-reverse xl:flex-row xl:items-center">
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:min-w-[17rem] lg:flex-col">
           {isConfirming ? (
             <button
               type="button"
@@ -232,14 +305,7 @@ export default function PendingBookingBanner({
             />
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => onCancel?.()}
-                className="min-h-10 flex-1 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:min-w-[7.5rem] sm:flex-none"
-              >
-                Cancelar
-              </button>
-              <div className="min-h-10 flex-1 sm:flex-none">
+              <div className="min-h-10 w-full">
                 <PrimaryButton
                   size="md"
                   fullWidth
@@ -247,6 +313,13 @@ export default function PendingBookingBanner({
                   onClick={handlePay}
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => onCancel?.()}
+                className="min-h-10 w-full rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
             </>
           )}
         </div>

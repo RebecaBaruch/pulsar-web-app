@@ -58,7 +58,7 @@ export default function HomeView({
 
   return (
     <ClientPageShell width="wide" contentClassName="gap-12">
-      <div className="flex w-full flex-col gap-3 md:gap-6">
+      <div className="flex w-full flex-col gap-4 md:gap-6">
         <h1 className="text-2xl font-semibold text-gray-darkest">
           Olá, {userName} 👋
         </h1>
@@ -97,7 +97,9 @@ export default function HomeView({
           <NoSessionHeader />
         )}
 
-        <MySessions />
+        <div className="border-t border-gray-100 pt-1 md:pt-0 md:border-t-0">
+          <MySessions />
+        </div>
       </div>
       <SpecialistsSection />
     </ClientPageShell>

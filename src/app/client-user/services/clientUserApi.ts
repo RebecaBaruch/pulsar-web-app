@@ -19,6 +19,7 @@ import {
   isBookingConfirmed,
   isBookingPaymentBeingPrepared,
   isBookingPaymentUrlReady,
+  shouldSyncBookingPaymentWithGateway,
   nextPollDelayMs,
   nextPollDelayMsForConfirmation,
   nextPollDelayMsForPaymentUrl,
@@ -30,6 +31,7 @@ import type { LocalUser } from "../profile/profile-types";
 import type { NextSessionCardProps } from "../sessions/components/NextSessionsList/NextSessionCard";
 import type { HistorySessionCardProps } from "../sessions/components/HistorySessionsList/HistorySessionCard";
 import type { PaymentMethod } from "../checkout/components/PaymentOptions";
+import { buildPaymentSuccessRedirectUrlFromBrowser } from "@/lib/paymentReturn";
 import type { ClientNotificationItem } from "./notificationMappers";
 import {
   applyBookingAttemptPaymentState,
@@ -241,7 +243,12 @@ export async function createBookingAttempt(
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      ...body,
+      paymentSuccessRedirectUrl:
+        body.paymentSuccessRedirectUrl ??
+        buildPaymentSuccessRedirectUrlFromBrowser(),
+    }),
     signal: bookingAttemptFetchSignal(options?.signal),
   });
 
@@ -360,6 +367,21 @@ export async function nudgeBookingPaymentProcessing(
   paymentId: string,
 ): Promise<void> {
   await processBookingPayment(paymentId);
+}
+
+/** Reconsulta o gateway e devolve a tentativa atualizada. */
+export async function syncBookingAttemptPaymentState(
+  attempt: BookingAttemptResponse,
+  options?: { signal?: AbortSignal },
+): Promise<BookingAttemptResponse> {
+  if (
+    !shouldSyncBookingPaymentWithGateway(attempt) ||
+    !attempt.paymentId?.trim()
+  ) {
+    return attempt;
+  }
+  await nudgeBookingPaymentProcessing(attempt.paymentId);
+  return fetchBookingAttempt(attempt.bookingAttemptId, options);
 }
 
 function isTransientBookingFetchError(error: unknown): boolean {

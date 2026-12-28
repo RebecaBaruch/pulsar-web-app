@@ -12,6 +12,7 @@ import {
   fetchBookingAttempt,
   fetchClientSessionsWithPaymentCheck,
   nudgeBookingPaymentProcessing,
+  syncBookingAttemptPaymentState,
 } from "../../services/clientUserApi";
 import { pickHomeNextSession } from "../../services/sessionMappers";
 import type { NextSessionCardProps } from "../../sessions/components/NextSessionsList/NextSessionCard";
@@ -34,6 +35,7 @@ import {
   pendingBookingBannerPhase,
   readPendingBookingAttemptId,
   readPendingBookingSnapshot,
+  shouldSyncBookingPaymentWithGateway,
   sleep,
 } from "@/utils/bookingAttempt";
 import { daysUntil } from "@/utils/sessionSchedule";
@@ -67,6 +69,9 @@ function buildPendingBookingProps(
       snapshot?.appointmentTime,
       snapshot?.timeZone,
     ),
+    appointmentDate: snapshot?.appointmentDate,
+    appointmentTime: snapshot?.appointmentTime,
+    timeZone: snapshot?.timeZone,
     phase: pendingBookingBannerPhase(attempt),
     paymentUrl: attempt.paymentUrl,
     expiresAt: attempt.expiresAt,
@@ -95,6 +100,19 @@ export default function HomeController() {
     string | null
   >(null);
   const pendingBookingPollEpochRef = React.useRef(0);
+  const [pendingResyncNonce, setPendingResyncNonce] = React.useState(0);
+
+  React.useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      const attemptId = readPendingBookingAttemptId();
+      if (attemptId && !isBookingAttemptDismissedLocally(attemptId)) {
+        setPendingResyncNonce((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -173,12 +191,35 @@ export default function HomeController() {
       }
 
       try {
-        const attempt = await fetchBookingAttempt(attemptId, {
+        let attempt = await fetchBookingAttempt(attemptId, {
           signal: abort.signal,
         });
         if (shouldStopPolling()) {
           setPendingBooking(null);
           return true;
+        }
+
+        const shouldNudge =
+          shouldSyncBookingPaymentWithGateway(attempt) &&
+          attempt.paymentId &&
+          (pollIndex === 0 || Date.now() - lastPaymentNudgeAt >= 15_000);
+
+        if (shouldNudge) {
+          lastPaymentNudgeAt = Date.now();
+          attempt = await syncBookingAttemptPaymentState(attempt, {
+            signal: abort.signal,
+          });
+          if (shouldStopPolling()) {
+            setPendingBooking(null);
+            return true;
+          }
+        } else if (
+          isBookingAwaitingBackendConfirmation(attempt) &&
+          attempt.paymentId &&
+          Date.now() - lastPaymentNudgeAt >= 15_000
+        ) {
+          lastPaymentNudgeAt = Date.now();
+          void nudgeBookingPaymentProcessing(attempt.paymentId);
         }
 
         if (isBookingConfirmed(attempt)) {
@@ -191,15 +232,6 @@ export default function HomeController() {
             pickHomeNextSession(data.nextSessions, attempt.sessionId),
           );
           return true;
-        }
-
-        if (
-          isBookingAwaitingBackendConfirmation(attempt) &&
-          attempt.paymentId &&
-          Date.now() - lastPaymentNudgeAt >= 15_000
-        ) {
-          lastPaymentNudgeAt = Date.now();
-          void nudgeBookingPaymentProcessing(attempt.paymentId);
         }
 
         if (isBookingAttemptFailed(attempt)) {
@@ -252,7 +284,7 @@ export default function HomeController() {
       abort.abort();
       unregisterPendingBookingPollAbort(abort);
     };
-  }, [loading, user, retryCount]);
+  }, [loading, user, retryCount, pendingResyncNonce]);
 
   const handlePendingBookingAction = React.useCallback(() => {
     router.push("/client-user/checkout/pending");
