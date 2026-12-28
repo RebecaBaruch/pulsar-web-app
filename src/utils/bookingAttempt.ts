@@ -2,6 +2,7 @@ import type {
   BookingAttemptResponse,
   CreateBookingAttemptRequest,
 } from "@/types/backend";
+import { augmentAsaasInvoicePaymentUrl } from "@/lib/paymentReturn";
 
 export const PENDING_BOOKING_ATTEMPT_STORAGE_KEY =
   "pulsar_pending_booking_attempt_id";
@@ -209,7 +210,7 @@ export function redirectToBookingPaymentUrl(
   try {
     const parsed = new URL(url);
     if (!/^https?:$/i.test(parsed.protocol)) return false;
-    window.location.assign(parsed.href);
+    window.location.assign(augmentAsaasInvoicePaymentUrl(parsed.href));
     return true;
   } catch {
     return false;
@@ -313,6 +314,23 @@ export function isBookingAwaitingBackendConfirmation(
     return false;
   }
   return attempt.paymentStatus === "PAID";
+}
+
+/**
+ * Cobrança já existe no gateway; vale pedir ao backend reconsultar o Asaas
+ * (ex.: cliente pagou, mas o webhook ainda não atualizou `paymentStatus`).
+ */
+export function shouldSyncBookingPaymentWithGateway(
+  attempt: BookingAttemptResponse,
+): boolean {
+  if (isBookingAttemptFailed(attempt) || isBookingConfirmed(attempt)) {
+    return false;
+  }
+  if (attempt.status !== "PENDING_PAYMENT" || !attempt.paymentId?.trim()) {
+    return false;
+  }
+  // `CREATED` = job ainda gerando cobrança; `process` não ajuda.
+  return attempt.paymentStatus !== "CREATED";
 }
 
 export function pendingBookingBannerPhase(
