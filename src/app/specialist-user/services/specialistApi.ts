@@ -21,6 +21,7 @@ import {
 } from "@/utils/sessionSchedule";
 
 export type SpecialistNextSession = {
+  sessionId: string;
   profilePictureUrl?: string;
   name: string;
   description: string;
@@ -28,6 +29,7 @@ export type SpecialistNextSession = {
   daysCount: number;
   sessionDate: string;
   sessionTime: string;
+  sessionStatus?: string;
 };
 
 function appointmentStartIso(appointment: AppointmentData): string {
@@ -58,12 +60,14 @@ export function mapAppointmentToNextSession(
 ): SpecialistNextSession {
   const startIso = appointmentStartIso(appointment);
   return {
+    sessionId: appointment.id,
     name: appointment.patientName,
     description: appointment.type || "Sessão",
     phoneNumber: appointment.phone.replace(/\D/g, "") || appointment.phone,
     daysCount: daysUntil(startIso),
     sessionDate: formatSessionDatePt(startIso),
     sessionTime: formatSessionTimePt(startIso),
+    sessionStatus: appointment.status,
   };
 }
 

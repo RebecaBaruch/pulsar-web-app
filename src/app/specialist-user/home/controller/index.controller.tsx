@@ -4,10 +4,13 @@ import React from "react";
 import Home from "../view/index.view";
 import HomeSkeleton from "../components/HomeSkeleton";
 import {
-  fetchNextSpecialistSession,
+  fetchSpecialistCalendar,
   fetchSpecialistDashboard,
+  mapAppointmentToNextSession,
+  pickNextAppointment,
   type SpecialistNextSession,
 } from "../../services/specialistApi";
+import type { AppointmentData } from "../../schedule/types";
 import type { TodayAgendaData } from "../components/TodayAgenda";
 import type { WeeklyOverviewData } from "../components/WeeklyOverview";
 import { useAuth } from "@/auth/useAuth";
@@ -37,6 +40,9 @@ export default function HomeController() {
     React.useState<WeeklyOverviewData>(emptyWeekly);
   const [nextSession, setNextSession] =
     React.useState<SpecialistNextSession | null>(null);
+  const [calendarAppointments, setCalendarAppointments] = React.useState<
+    AppointmentData[]
+  >([]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -45,20 +51,26 @@ export default function HomeController() {
       setIsLoading(true);
       setLoadError(false);
       try {
-        const [dashboard, session] = await Promise.all([
+        const [dashboard, appointments] = await Promise.all([
           fetchSpecialistDashboard(),
-          fetchNextSpecialistSession(),
+          fetchSpecialistCalendar({
+            viewMode: "semana",
+            referenceDate: new Date(),
+          }),
         ]);
         if (cancelled) return;
         setTodayAgendaData(dashboard.today);
         setWeeklyOverviewData(dashboard.weekly);
-        setNextSession(session);
+        setCalendarAppointments(appointments);
+        const next = pickNextAppointment(appointments);
+        setNextSession(next ? mapAppointmentToNextSession(next) : null);
       } catch {
         if (!cancelled) {
           setLoadError(true);
           setTodayAgendaData(emptyToday);
           setWeeklyOverviewData(emptyWeekly);
           setNextSession(null);
+          setCalendarAppointments([]);
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -84,6 +96,7 @@ export default function HomeController() {
       todayAgendaData={todayAgendaData}
       weeklyOverviewData={weeklyOverviewData}
       nextSession={nextSession}
+      calendarAppointments={calendarAppointments}
       loadError={loadError}
       onRetry={() => setRetryKey((key) => key + 1)}
     />

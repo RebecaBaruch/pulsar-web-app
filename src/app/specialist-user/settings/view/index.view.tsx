@@ -26,7 +26,7 @@ export default function SettingsView({
   onDetailsSaved,
 }: SettingsViewProps) {
   return (
-    <div className="flex flex-col gap-4 md:gap-6 w-full max-w-6xl mx-auto">
+    <div className="flex w-full flex-col gap-4 md:gap-6">
       {/* Main Header */}
       <div className="flex flex-col gap-1 border-b border-gray-200 pb-6">
         <h1 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">

@@ -7,6 +7,7 @@ export interface AppointmentData {
   durationMinutes: number;
   phone: string; // Ex: "+55 11 91234-5678"
   email: string;
+  status?: string;
 }
 
 export type CalendarViewMode = 'semana' | 'dia';

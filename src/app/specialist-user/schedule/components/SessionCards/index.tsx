@@ -31,13 +31,13 @@ export const SessionCards: React.FC<SessionCardsProps> = ({ appointments }) => {
 
   return (
     <div
-      className="hidden lg:grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6"
+      className="mb-6 hidden gap-3 lg:grid lg:grid-cols-3"
       role="region"
       aria-label="Resumo de sessões"
     >
       {/* Card: Today */}
       <div
-        className="bg-white rounded-lg border border-slate-100 p-4 shadow-sm flex items-center gap-4 transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2"
+        className="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3.5 shadow-sm transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2"
         role="article"
         aria-label={`Sessões de hoje: ${stats.todayCount}`}
       >
@@ -63,7 +63,7 @@ export const SessionCards: React.FC<SessionCardsProps> = ({ appointments }) => {
 
       {/* Card: Week */}
       <div
-        className="bg-white rounded-lg border border-slate-100 p-4 shadow-sm flex items-center gap-4 transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
+        className="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3.5 shadow-sm transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
         role="article"
         aria-label={`Sessões desta semana: ${stats.weekCount}`}
       >
@@ -89,7 +89,7 @@ export const SessionCards: React.FC<SessionCardsProps> = ({ appointments }) => {
 
       {/* Card: Month */}
       <div
-        className="bg-white rounded-lg border border-slate-100 p-4 shadow-sm flex items-center gap-4 transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-slate-500 focus-within:ring-offset-2"
+        className="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3.5 shadow-sm transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-slate-500 focus-within:ring-offset-2"
         role="article"
         aria-label={`Sessões deste mês: ${stats.monthCount}`}
       >
