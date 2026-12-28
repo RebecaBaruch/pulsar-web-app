@@ -8,6 +8,7 @@ import NotificationBell from "@/components/NotificationBell";
 import { useAuth } from "@/auth/useAuth";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 import { Skeleton } from "@/components/Skeleton";
+import { specialistMainShellClass } from "@/lib/specialistLayout";
 
 export default function SpecialistLayout({
   children,
@@ -53,7 +54,9 @@ export default function SpecialistLayout({
 
       <div className="flex min-h-0 flex-1 flex-col min-w-0 lg:min-h-screen">
         <SpecialistHeader />
-        <main className="flex-1 overflow-auto bg-white p-4 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-auto bg-white p-4 lg:p-8">
+          <div className={specialistMainShellClass}>{children}</div>
+        </main>
       </div>
     </div>
   );

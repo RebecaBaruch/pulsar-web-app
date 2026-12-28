@@ -1,12 +1,17 @@
 "use client";
 
 import React from "react";
-import NextSessionHeader from "@/components/NextSessionHeader";
+import SpecialistNextSessionCard from "../components/SpecialistNextSessionCard";
 import Tapume, { TAPUME_ERROR_DESCRIPTION } from "@/components/Tapume";
 import { TodayAgenda, TodayAgendaData } from "../components/TodayAgenda";
-import NoNextSessionBanner from "../components/NoNextSessionBanner";
+import EmptyNextSessionCard from "../components/EmptyNextSessionCard";
 import { WeeklyOverview, WeeklyOverviewData } from "../components/WeeklyOverview";
+import DashboardHero from "../components/DashboardHero";
+import { HomeCalendarProvider } from "../components/HomeCalendar/HomeCalendarProvider";
+import DashboardMonthCalendar from "../components/HomeCalendar/DashboardMonthCalendar";
+import DashboardDayPatientsList from "../components/HomeCalendar/DashboardDayPatientsList";
 import type { SpecialistNextSession } from "../../services/specialistApi";
+import type { AppointmentData } from "../../schedule/types";
 
 export type HomeViewProps = {
   greeting: string;
@@ -14,6 +19,7 @@ export type HomeViewProps = {
   todayAgendaData: TodayAgendaData;
   weeklyOverviewData: WeeklyOverviewData;
   nextSession: SpecialistNextSession | null;
+  calendarAppointments: AppointmentData[];
   loadError?: boolean;
   onRetry?: () => void;
 };
@@ -24,53 +30,55 @@ export default function HomeView({
   todayAgendaData,
   weeklyOverviewData,
   nextSession,
+  calendarAppointments,
   loadError = false,
   onRetry,
 }: HomeViewProps) {
-  return (
-    <div className="flex flex-col w-full gap-6">
-      <div className="flex flex-col">
-        <h1 className="text-xl md:text-2xl font-bold text-black">
-          {greeting}, {userFirstName}! 👋
-        </h1>
-        <p className="text-xs md:text-sm text-gray-500">
-          Confira como está sua agenda para hoje e os próximos dias.
-        </p>
-      </div>
+  const calendarEnabled = !loadError;
 
-      {loadError ? (
-        <Tapume
-          variant="error"
-          title="Não foi possível carregar o resumo da agenda"
-          description={TAPUME_ERROR_DESCRIPTION}
-          action={
-            onRetry
-              ? { label: "Tentar novamente", onClick: onRetry }
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          {nextSession ? (
-            <NextSessionHeader
-              profilePictureUrl={nextSession.profilePictureUrl}
-              name={nextSession.name}
-              description={nextSession.description}
-              phoneNumber={nextSession.phoneNumber}
-              daysCount={nextSession.daysCount}
-              sessionDate={nextSession.sessionDate}
-              sessionTime={nextSession.sessionTime}
+  return (
+    <HomeCalendarProvider initialAppointments={calendarAppointments}>
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch xl:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <DashboardHero greeting={greeting} userFirstName={userFirstName} />
+
+          {loadError ? (
+            <Tapume
+              variant="error"
+              title="Não foi possível carregar o resumo da agenda"
+              description={TAPUME_ERROR_DESCRIPTION}
+              action={
+                onRetry
+                  ? { label: "Tentar novamente", onClick: onRetry }
+                  : undefined
+              }
             />
           ) : (
-            <NoNextSessionBanner />
-          )}
+            <>
+              {nextSession ? (
+                <SpecialistNextSessionCard session={nextSession} />
+              ) : (
+                <EmptyNextSessionCard />
+              )}
 
-          <div className="flex flex-col md:flex-row gap-4">
-            <TodayAgenda data={todayAgendaData} />
-            <WeeklyOverview data={weeklyOverviewData} />
-          </div>
-        </>
-      )}
-    </div>
+              <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
+                <TodayAgenda data={todayAgendaData} />
+                <WeeklyOverview data={weeklyOverviewData} />
+              </div>
+            </>
+          )}
+        </div>
+
+        {calendarEnabled ? (
+          <aside
+            className="hidden min-h-0 w-[17.5rem] shrink-0 flex-col gap-3 xl:flex"
+            aria-label="Calendário e pacientes do dia"
+          >
+            <DashboardMonthCalendar />
+            <DashboardDayPatientsList className="min-h-0 flex-1" />
+          </aside>
+        ) : null}
+      </div>
+    </HomeCalendarProvider>
   );
 }

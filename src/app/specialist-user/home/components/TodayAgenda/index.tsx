@@ -1,6 +1,7 @@
 import LinkButton from "@/components/LinkButton";
+import { clientCardClass } from "@/components/ClientPage";
 import { RoutesUrls } from "@/utils/enum/routes-url";
-import { FaCheck, FaClock, FaFileLines } from "react-icons/fa6";
+import { FaCheck, FaClock } from "react-icons/fa6";
 
 export interface TodayAgendaData {
   completed: number;
@@ -17,82 +18,67 @@ export function TodayAgenda({ data }: TodayAgendaProps) {
   const clampedProgress = Math.min(Math.max(data.progressPercentage, 0), 100);
 
   return (
-    <div className="w-full bg-white rounded-xl border border-gray-100 p-4 md:p-6 shadow-md-gray-light flex flex-col justify-between md:min-h-[340px]">
-      <div className="flex flex-col gap-6">
+    <div
+      className={`${clientCardClass} flex h-full w-full flex-col justify-between p-4 shadow-md-gray-light md:p-5`}
+    >
+      <div className="flex flex-col gap-4">
         <div>
-          <h3 className="text-base md:text-lg font-bold text-gray-900">Agenda de hoje</h3>
-          <p className="text-xs md:text-sm text-gray-500 mt-1">
+          <h3 className="text-base font-bold text-gray-darkest md:text-lg">
+            Agenda de hoje
+          </h3>
+          <p className="mt-1 text-xs text-gray-500 md:text-sm">
             Acompanhe o status dos seus atendimentos de hoje.
           </p>
         </div>
 
-        {/* Progresso */}
         <div>
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider">
-              Progresso
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase md:text-sm">
+              Concluído
             </span>
-            <span className="text-md font-bold text-blue-500">
+            <span className="text-base font-bold text-blue md:text-lg">
               {clampedProgress}%
             </span>
           </div>
-          <div className="w-full bg-gray-100 h-3 rounded-full overflow-hidden">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
             <div
-              className="bg-blue-500 h-full transition-all duration-500 ease-out rounded-full"
+              className="h-full rounded-full bg-blue transition-all duration-500 ease-out"
               style={{ width: `${clampedProgress}%` }}
             />
           </div>
         </div>
 
-        {/* Grade de Indicadores Sem Cortes */}
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
-          
-          {/* Concluídos */}
-          <div className="bg-green-100/50 rounded-md p-2.5 sm:p-3 flex flex-col justify-between min-h-[85px]">
-            <div className="flex flex-col sm:flex-row items-left sm:items-center gap-1 md:gap-2 text-green-700">
-              <FaCheck size={11} className="flex-shrink-0 sm:block" />
-              <span className="text-[8px] sm:text-[10px] md:text-[12px] font-bold uppercase tracking-wider whitespace-nowrap">
-                Concluídos
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex min-h-[5.5rem] flex-col justify-between rounded-lg bg-green-100/60 p-3">
+            <div className="flex items-center gap-2 text-green-700">
+              <FaCheck size={12} className="shrink-0" />
+              <span className="text-[10px] font-bold tracking-wide uppercase md:text-xs">
+                Concluídos ({data.completed})
               </span>
             </div>
-            <span className="text-xl md:text-2xl font-bold text-gray-900 mt-2">
+            <span className="mt-2 text-2xl font-bold text-gray-darkest">
               {data.completed}
             </span>
           </div>
 
-          {/* Restantes */}
-          <div className="bg-blue-100/50 rounded-md p-2.5 sm:p-3 flex flex-col justify-between min-h-[85px]">
-            <div className="flex flex-col sm:flex-row items-left sm:items-center gap-1 md:gap-2 text-blue-700">
-              <FaClock size={11} className="flex-shrink-0 sm:block" />
-              <span className="text-[8px] sm:text-[10px] md:text-[12px] font-bold uppercase tracking-wider whitespace-nowrap">
-                Restantes
+          <div className="flex min-h-[5.5rem] flex-col justify-between rounded-lg bg-blue-100/70 p-3">
+            <div className="flex items-center gap-2 text-blue-700">
+              <FaClock size={12} className="shrink-0" />
+              <span className="text-[10px] font-bold tracking-wide uppercase md:text-xs">
+                Restantes ({data.remaining})
               </span>
             </div>
-            <span className="text-xl md:text-2xl font-bold text-gray-900 mt-2">
+            <span className="mt-2 text-2xl font-bold text-gray-darkest">
               {data.remaining}
             </span>
           </div>
-
-          {/* Total */}
-          <div className="bg-gray-100 rounded-md p-2.5 sm:p-3 flex flex-col justify-between min-h-[85px]">
-            <div className="flex flex-col sm:flex-row items-left sm:items-center gap-1 md:gap-2 text-gray-500">
-              <FaFileLines size={11} className="flex-shrink-0 sm:block" />
-              <span className="text-[8px] sm:text-[10px] md:text-[12px] font-bold uppercase tracking-wider whitespace-nowrap">
-                Total
-              </span>
-            </div>
-            <span className="text-xl md:text-2xl font-bold text-gray-900 mt-2">
-              {data.total}
-            </span>
-          </div>
-
         </div>
       </div>
 
-      <div className="w-full flex justify-end mt-8">
+      <div className="mt-5 flex w-full justify-end">
         <LinkButton
           href={RoutesUrls.SPECIALIST_SCHEDULE}
-          text={"Agenda completa"}
+          text="Agenda completa →"
         />
       </div>
     </div>

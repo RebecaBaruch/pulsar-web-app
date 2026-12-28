@@ -17,10 +17,11 @@ function parseStartFields(raw: Record<string, unknown>): {
   startTime: string;
   durationMinutes: number;
 } | null {
-  const startRaw = raw.startTime ?? raw.start ?? raw.scheduledStart;
+  const startRaw =
+    raw.startsAt ?? raw.startTime ?? raw.start ?? raw.scheduledStart;
   if (!startRaw) return null;
 
-  const endRaw = raw.endTime ?? raw.end ?? raw.scheduledEnd;
+  const endRaw = raw.endsAt ?? raw.endTime ?? raw.end ?? raw.scheduledEnd;
 
   try {
     const start =
@@ -103,6 +104,7 @@ function normalizeAppointment(raw: unknown): AppointmentData | null {
     durationMinutes: when.durationMinutes,
     phone: contact.phone,
     email: contact.email,
+    status: status || undefined,
   };
 }
 

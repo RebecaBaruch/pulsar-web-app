@@ -1,4 +1,5 @@
 import LinkButton from "@/components/LinkButton";
+import { clientCardClass } from "@/components/ClientPage";
 import { RoutesUrls } from "@/utils/enum/routes-url";
 import { FaChartLine, FaChartSimple } from "react-icons/fa6";
 
@@ -36,16 +37,20 @@ export function WeeklyOverview({ data }: WeeklyOverviewProps) {
   const desktopSvg = getSvgProps(desktopSize);
 
   return (
-    <div className="w-full bg-white rounded-xl border border-gray-100 p-4 md:p-6 shadow-md-gray-light flex flex-col justify-between md:min-h-[340px]">
-      <div className="flex flex-col gap-6">
+    <div
+      className={`${clientCardClass} flex h-full w-full flex-col justify-between p-4 shadow-md-gray-light md:p-5`}
+    >
+      <div className="flex flex-col gap-4">
         <div>
-          <h3 className="text-base md:text-lg font-bold text-gray-900">Semana</h3>
-          <p className="text-xs md:text-sm text-gray-500 mt-1">
+          <h3 className="text-base font-bold text-gray-darkest md:text-lg">
+            Agenda da semana
+          </h3>
+          <p className="mt-1 text-xs text-gray-500 md:text-sm">
             Dados dos seus atendimentos dessa semana.
           </p>
         </div>
 
-        <div className="flex flex-row items-center justify-between gap-4 md:gap-16 w-fit md:w-full">
+        <div className="flex min-w-0 flex-row items-center justify-between gap-4 md:gap-6 lg:gap-10">
           {/* Bloco de Dados Esquerdos */}
           <div className="flex-1 space-y-3 min-w-0 w-fit md:w-full">
             {/* Concluídos */}
@@ -150,10 +155,10 @@ export function WeeklyOverview({ data }: WeeklyOverviewProps) {
         </div>
       </div>
 
-      <div className="w-full flex justify-end mt-8">
+      <div className="mt-5 flex w-full justify-end">
         <LinkButton
           href={RoutesUrls.SPECIALIST_SCHEDULE}
-          text={"Agenda completa"}
+          text="Ver semana inteira →"
         />
       </div>
     </div>
