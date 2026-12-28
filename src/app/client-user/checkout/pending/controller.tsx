@@ -27,6 +27,7 @@ import {
   ClientUserApiError,
   ensureBookingPaymentUrl,
   fetchBookingAttempt,
+  syncBookingAttemptPaymentState,
   waitForBookingConfirmation,
 } from "../../services/clientUserApi";
 import { RoutesUrls } from "@/utils/enum/routes-url";
@@ -62,10 +63,21 @@ export default function CheckoutPendingController() {
       try {
         let current = await fetchBookingAttempt(attemptId);
 
+        if (
+          current.paymentId &&
+          current.status === "PENDING_PAYMENT" &&
+          current.paymentStatus !== "CREATED"
+        ) {
+          setStatusText("Verificando pagamento com a operadora…");
+          current = await syncBookingAttemptPaymentState(current, {
+            signal: abort.signal,
+          });
+        }
+
         if (isBookingConfirmed(current)) {
           clearPendingBookingStorage();
           toast.success("Agendamento confirmado!");
-          router.replace(RoutesUrls.CLIENT_SESSIONS);
+          router.replace(RoutesUrls.CLIENT_HOME);
           return;
         }
 
@@ -125,7 +137,7 @@ export default function CheckoutPendingController() {
 
         clearPendingBookingStorage();
         toast.success("Agendamento confirmado!");
-        router.replace(RoutesUrls.CLIENT_SESSIONS);
+        router.replace(RoutesUrls.CLIENT_HOME);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
